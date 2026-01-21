@@ -151,16 +151,26 @@ export default function HabitsView() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Validation
+    if (!formData.title.trim()) {
+      alert('Please enter a habit title');
+      return;
+    }
+
+    if (formData.title.length > 100) {
+      alert('Habit title must be less than 100 characters');
+      return;
+    }
+
     try {
       if (editingHabit) {
         const updateData: HabitUpdate = {
-          title: formData.title,
-          description: formData.description,
+          title: formData.title.trim(),
+          description: formData.description.trim(),
           frequency: formData.frequency,
           icon: formData.icon,
           color: formData.color,
         };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error } = await (supabase.from('habits') as any)
           .update(updateData)
@@ -169,7 +179,11 @@ export default function HabitsView() {
         if (error) throw error;
       } else {
         const insertData: HabitInsert = {
-          ...formData,
+          title: formData.title.trim(),
+          description: formData.description.trim(),
+          frequency: formData.frequency,
+          icon: formData.icon,
+          color: formData.color,
           user_id: user!.id,
         };
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -182,6 +196,7 @@ export default function HabitsView() {
       closeModal();
     } catch (error) {
       console.error('Error saving habit:', error);
+      alert('Failed to save habit. Please try again.');
     }
   };
 

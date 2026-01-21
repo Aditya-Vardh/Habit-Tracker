@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { seedDefaultHabitsAndTasks } from '../lib/seedData';
 import type { Database } from '../lib/database.types';
 
 interface AuthContextType {
@@ -96,6 +97,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .insert(profileData as any);
 
       if (profileError) throw profileError;
+
+      // Seed default habits and tasks for new users
+      try {
+        await seedDefaultHabitsAndTasks(data.user.id);
+      } catch (seedError) {
+        console.warn('Could not seed default data:', seedError);
+        // Don't fail signup if seeding fails - user can create their own
+      }
     }
   };
 

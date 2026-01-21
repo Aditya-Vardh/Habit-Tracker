@@ -152,20 +152,28 @@ export default function TasksView() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Validation
+    if (!formData.title.trim()) {
+      alert('Please enter a task title');
+      return;
+    }
+
+    if (formData.title.length > 150) {
+      alert('Task title must be less than 150 characters');
+      return;
+    }
+
     try {
       const taskData = {
-        ...formData,
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+        priority: formData.priority,
+        status: formData.status,
         due_date: formData.due_date || null,
       };
 
       if (editingTask) {
-        const updateData: TaskUpdate = {
-          title: taskData.title,
-          description: taskData.description,
-          priority: taskData.priority,
-          status: taskData.status,
-          due_date: taskData.due_date,
-        };
+        const updateData: TaskUpdate = taskData;
         // cast to any to avoid PostgREST generic inference issues with generated types
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error } = await (supabase.from('tasks') as any)
@@ -177,6 +185,8 @@ export default function TasksView() {
         const insertData: TaskInsert = {
           ...taskData,
           user_id: user!.id,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         };
         const { error } = await supabase
           .from('tasks')
@@ -190,6 +200,7 @@ export default function TasksView() {
       closeModal();
     } catch (error) {
       console.error('Error saving task:', error);
+      alert('Failed to save task. Please try again.');
     }
   };
 
