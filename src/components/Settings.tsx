@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { resetTasks, resetHabitsProgress, resetAllProgress, updateProfile, setHistoryStartedNow, exportUserData, deleteAllUserData } from '../lib/settings';
-import { X, Trash2, RefreshCw, DownloadCloud, Sun, Moon } from 'lucide-react';
+import { seedDefaultHabitsAndTasks } from '../lib/seedData';
+import { X, Trash2, RefreshCw, DownloadCloud, Sun, Moon, Database as DatabaseIcon } from 'lucide-react';
+
 import { supabase } from '../lib/supabase';
 import type { Database } from '../lib/database.types';
 
 export default function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, signOut } = useAuth();
-  
+
   // All useState hooks at the top level
   const [loadingTasks, setLoadingTasks] = useState(false);
   const [loadingHabits, setLoadingHabits] = useState(false);
@@ -22,12 +24,10 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
   const [fullNameInput, setFullNameInput] = useState('');
   const [usernameInput, setUsernameInput] = useState('');
   const [providerList, setProviderList] = useState<string[] | null>(null);
-  const [theme, setTheme] = useState<'dark'|'light'|'system'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light' | 'system'>('dark');
   const [exporting, setExporting] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
-
-  if (!open) return null;
 
   // Apply theme to document immediately when changed
   const applyTheme = (t: 'dark' | 'light' | 'system') => {
@@ -139,6 +139,23 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
 
     load();
   }, [open, user]);
+
+  const doSeedData = async () => {
+    const id = ensureUser();
+    setLoadingHabits(true);
+    setMessage(null);
+    try {
+      await seedDefaultHabitsAndTasks(id);
+      setMessage({ type: 'success', text: 'Default habits and tasks loaded (if none existed).' });
+      setTimeout(() => setMessage(null), 5000);
+      window.dispatchEvent(new CustomEvent('dataChanged'));
+    } catch (err) {
+      setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Error seeding data' });
+    } finally {
+      setLoadingHabits(false);
+    }
+  };
+
   const doResetTasks = async () => {
     const id = ensureUser();
     if (!confirmText || confirmText !== 'RESET') {
@@ -225,11 +242,13 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
     }
   };
 
+  if (!open) return null;
+
   return (
     <div>
       {/* Floating preview (compact) */}
       {!expanded && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in">
           <div className="bg-black/60 backdrop-blur border border-white/10 rounded-xl w-72 p-4 shadow-lg">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-white">Settings</h3>
@@ -243,8 +262,8 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
               <div>
                 <label className="text-sm text-gray-300 mb-1 block">Theme</label>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setTheme('dark')} className={`px-2 py-1 rounded ${theme === 'dark' ? 'bg-white/5' : 'bg-black/20'}`}><Moon className="w-4 h-4"/></button>
-                  <button onClick={() => setTheme('light')} className={`px-2 py-1 rounded ${theme === 'light' ? 'bg-white/5' : 'bg-black/20'}`}><Sun className="w-4 h-4"/></button>
+                  <button onClick={() => setTheme('dark')} className={`px-2 py-1 rounded ${theme === 'dark' ? 'bg-white/5' : 'bg-black/20'}`}><Moon className="w-4 h-4" /></button>
+                  <button onClick={() => setTheme('light')} className={`px-2 py-1 rounded ${theme === 'light' ? 'bg-white/5' : 'bg-black/20'}`}><Sun className="w-4 h-4" /></button>
                   <button onClick={() => setTheme('system')} className={`px-2 py-1 rounded ${theme === 'system' ? 'bg-white/5' : 'bg-black/20'}`}>Sys</button>
                 </div>
               </div>
@@ -281,7 +300,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
 
       {/* Full settings modal */}
       {expanded && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 animate-fade-in">
           <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl max-w-2xl w-full p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-2xl font-bold text-white">Settings</h2>
@@ -297,6 +316,21 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                 <div className="bg-black/30 border border-white/10 p-4 rounded-lg">
                   <h3 className="text-lg font-semibold text-white mb-2">Reset Tasks</h3>
                   <p className="text-gray-300 mb-3">Delete all tasks and task history for your account.</p>
+
+                  <div className="mb-6 p-4 bg-white/5 border border-white/10 rounded-lg">
+                    <h4 className="text-md font-medium text-white mb-2 flex items-center gap-2">
+                      <DatabaseIcon className="w-4 h-4 text-cyan-400" /> Load Default Data
+                    </h4>
+                    <p className="text-sm text-gray-400 mb-3">If you have no habits or tasks, load the starter pack.</p>
+                    <button
+                      onClick={doSeedData}
+                      disabled={loadingHabits}
+                      className="px-3 py-2 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/30 text-sm font-medium"
+                    >
+                      {loadingHabits ? 'Loading...' : 'Load Defaults'}
+                    </button>
+                  </div>
+
                   <div className="flex gap-2 items-center">
                     <input
                       aria-label="Type RESET to confirm"
@@ -425,8 +459,8 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                   <div>
                     <label className="text-sm text-gray-300 mb-1 block">Theme</label>
                     <div className="flex items-center gap-2">
-                      <button onClick={() => setTheme('dark')} className={`px-3 py-2 rounded-md ${theme === 'dark' ? 'bg-white/5' : 'bg-black/20'}`}><Moon className="w-4 h-4 inline-block mr-2"/> Dark</button>
-                      <button onClick={() => setTheme('light')} className={`px-3 py-2 rounded-md ${theme === 'light' ? 'bg-white/5' : 'bg-black/20'}`}><Sun className="w-4 h-4 inline-block mr-2"/> Light</button>
+                      <button onClick={() => setTheme('dark')} className={`px-3 py-2 rounded-md ${theme === 'dark' ? 'bg-white/5' : 'bg-black/20'}`}><Moon className="w-4 h-4 inline-block mr-2" /> Dark</button>
+                      <button onClick={() => setTheme('light')} className={`px-3 py-2 rounded-md ${theme === 'light' ? 'bg-white/5' : 'bg-black/20'}`}><Sun className="w-4 h-4 inline-block mr-2" /> Light</button>
                       <button onClick={() => setTheme('system')} className={`px-3 py-2 rounded-md ${theme === 'system' ? 'bg-white/5' : 'bg-black/20'}`}>System</button>
                     </div>
                   </div>
@@ -495,7 +529,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
                         a.href = url;
-                        a.download = `habitflow_export_${user.id}_${new Date().toISOString().slice(0,10)}.json`;
+                        a.download = `habitflow_export_${user.id}_${new Date().toISOString().slice(0, 10)}.json`;
                         a.click();
                         URL.revokeObjectURL(url);
                         setMessage({ type: 'success', text: 'Export ready — your download should start.' });
@@ -509,7 +543,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                     disabled={exporting}
                     className="px-4 py-2 rounded-lg bg-white/5 text-white border border-white/10 hover:bg-white/10"
                   >
-                    {exporting ? 'Preparing…' : <span className="inline-flex items-center"><DownloadCloud className="w-4 h-4 mr-2"/>Export Data</span>}
+                    {exporting ? 'Preparing…' : <span className="inline-flex items-center"><DownloadCloud className="w-4 h-4 mr-2" />Export Data</span>}
                   </button>
 
                   {showAdvanced && (
@@ -543,7 +577,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                         disabled={deletingAccount}
                         className="px-4 py-2 rounded-lg bg-red-500/20 text-red-300 border border-red-500/30 hover:bg-red-500/30"
                       >
-                        {deletingAccount ? 'Deleting…' : <span className="inline-flex items-center"><Trash2 className="w-4 h-4 mr-2"/>Delete Account Data</span>}
+                        {deletingAccount ? 'Deleting…' : <span className="inline-flex items-center"><Trash2 className="w-4 h-4 mr-2" />Delete Account Data</span>}
                       </button>
                     </div>
                   )}

@@ -2,8 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { seedDefaultHabitsAndTasks } from '../lib/seedData';
-import type { Database } from '../lib/database.types';
-
+import { ensureUserProfile } from '../lib/profile';
 interface AuthContextType {
   user: User | null;
   loading: boolean;
@@ -22,11 +21,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let isMounted = true;
-    let timeoutId: NodeJS.Timeout;
     let hasResponded = false;
 
-    // Set a timeout to handle cases where Supabase is not configured
-    timeoutId = setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       if (isMounted && !hasResponded) {
         console.warn('Auth session check timed out - Supabase may not be configured');
         setLoading(false);
@@ -41,6 +38,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setLoading(false);
         hasResponded = true;
         clearTimeout(timeoutId);
+
+        if (session?.user) {
+          ensureUserProfile(session.user).catch(() => {});
+          seedDefaultHabitsAndTasks(session.user.id).catch(err => {
+            console.warn('Initial seed check failed:', err);
+          });
+        }
       }
     }).catch((error) => {
       console.warn('Error getting session:', error);
@@ -58,6 +62,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setLoading(false);
         hasResponded = true;
         clearTimeout(timeoutId);
+
+        // Try to seed data whenever a user is signed in
+        if (session?.user) {
+          ensureUserProfile(session.user).catch(() => {});
+          seedDefaultHabitsAndTasks(session.user.id).catch(err => {
+            console.warn('Background seed check failed:', err);
+          });
+        }
       }
     });
 
@@ -82,21 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
 
       // Create profile
-      type ProfileInsert = Database['public']['Tables']['profiles']['Insert'];
-      const profileData: ProfileInsert = {
-        id: data.user.id,
-        email: data.user.email!,
-        full_name: fullName,
-        username: email.split('@')[0],
-        // ensure history starts now for existing/new signups
-        history_started_at: new Date().toISOString(),
-      };
-      const { error: profileError } = await supabase
-        .from('profiles')
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .insert(profileData as any);
-
-      if (profileError) throw profileError;
+      await ensureUserProfile(data.user, fullName);
 
       // Seed default habits and tasks for new users
       try {
@@ -115,11 +113,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (error) throw error;
-    
+
     // Update user state immediately
     if (data.user) {
       setUser(data.user);
       setLoading(false);
+      await ensureUserProfile(data.user).catch(() => {});
     }
   };
 
@@ -148,16 +147,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (error) {
-      // Provide a clearer actionable error when provider is not enabled
-      const msg = (error as any)?.message || '';
+      const msg = error.message || '';
       if (/unsupported provider/i.test(msg) || /provider is not enabled/i.test(msg)) {
         throw new Error('Google provider is not enabled in Supabase. Enable it under Authentication → Providers and configure Google OAuth credentials and redirect URI.');
       }
       throw error;
     }
 
-    const redirectUrl: string | undefined = (data as any)?.url;
-    return redirectUrl;
+    return data.url;
   };
 
   return (

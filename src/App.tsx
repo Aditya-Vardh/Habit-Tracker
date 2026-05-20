@@ -1,5 +1,5 @@
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import Auth from './components/Auth';
+import LandingPage from './components/LandingPage';
 import Dashboard from './components/Dashboard';
 import { Loader2 } from 'lucide-react';
 
@@ -14,7 +14,7 @@ function AppContent() {
     );
   }
 
-  return user ? <Dashboard /> : <Auth />;
+  return user ? <Dashboard /> : <LandingPage />;
 }
 
 function App() {

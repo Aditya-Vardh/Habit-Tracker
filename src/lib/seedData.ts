@@ -90,6 +90,7 @@ export async function seedDefaultHabitsAndTasks(userId: string): Promise<void> {
       .from('habits')
       .select('id')
       .eq('user_id', userId)
+      .is('deleted_at', null)
       .limit(1);
 
     if (existingHabits && existingHabits.length > 0) {
