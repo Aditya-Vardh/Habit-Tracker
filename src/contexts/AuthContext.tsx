@@ -128,8 +128,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
-    // Prefer an explicit site URL configured in VITE_SITE_URL; fall back to the app origin.
-    const redirectTo = (import.meta.env.VITE_SITE_URL as string) || window.location.origin;
+    // Prefer explicit VITE_SITE_URL; otherwise return to the exact current page URL.
+    const redirectTo =
+      (import.meta.env.VITE_SITE_URL as string) ||
+      `${window.location.origin}${window.location.pathname}`;
     if (!redirectTo) {
       throw new Error('Missing redirect target; set VITE_SITE_URL or run the app from a logical origin.');
     }

@@ -270,14 +270,15 @@ function AuthPanel(props: AuthPanelProps) {
               onClick={() => {
                 setError('');
                 setIsLoading(true);
-                const popup = window.open('', 'google_oauth', 'width=600,height=700');
                 (async () => {
                   try {
                     const redirectUrl = await signInWithGoogle();
-                    if (redirectUrl) popup?.location.assign(redirectUrl);
-                    else { popup?.close(); setError('Could not initiate Google sign-in.'); }
+                    // Redirect in the same tab/page (no popup).
+                    if (redirectUrl) {
+                      window.location.assign(redirectUrl);
+                      return;
+                    }
                   } catch (err) {
-                    popup?.close();
                     setError(err instanceof Error ? err.message : 'Google sign-in failed');
                     triggerShake();
                   } finally {
