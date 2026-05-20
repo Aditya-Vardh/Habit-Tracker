@@ -18,6 +18,9 @@ import AICoach from './AICoach';
 import ToastContainer from './Toast';
 import { useToast, registerToastHandler } from '../lib/useToast';
 import { getLevel, getLevelProgress, getDailyGreeting, getMotivationalInsight } from '../lib/XPSystem';
+import PageBackground from './ui/PageBackground';
+import PremiumNav from './ui/PremiumNav';
+import FloatingActionMenu from './ui/FloatingActionMenu';
 
 class ErrorBoundary extends React.Component<{ children?: React.ReactNode; onReset?: () => void }, { hasError: boolean }> {
   constructor(props: any) { super(props); this.state = { hasError: false }; }
@@ -219,12 +222,12 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-black flex items-center justify-center">
-        <div className="text-center animate-fade-in">
+      <PageBackground>
+        <div className="min-h-screen flex items-center justify-center"><div className="text-center animate-fade-in">
           <Loader2 className="w-12 h-12 text-cyan-400 animate-spin mx-auto mb-4" />
           <p className="text-gray-500 text-sm">Loading your dashboard…</p>
-        </div>
-      </div>
+        </div></div>
+      </PageBackground>
     );
   }
 
@@ -236,29 +239,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className={`min-h-screen bg-gradient-to-br from-black via-gray-900 to-black relative overflow-hidden ${celebrationActive ? 'celebrate-active' : ''}`}>
-      {/* Base gradient */}
-      <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black animate-gradient" />
-      <div className="celebrate-overlay" />
-
-      {/* Animated orbs */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute w-[600px] h-[600px] bg-gradient-to-br from-cyan-500/20 via-blue-500/10 to-transparent rounded-full blur-3xl animate-float" />
-        <div className="absolute w-[500px] h-[500px] bg-gradient-to-br from-blue-500/20 via-purple-500/10 to-transparent rounded-full blur-3xl animate-float-reverse" style={{ top: '60%', right: '10%' }} />
-        <div className="absolute w-[400px] h-[400px] bg-gradient-to-br from-purple-500/15 via-pink-500/10 to-transparent rounded-full blur-3xl animate-float" style={{ bottom: '20%', left: '20%' }} />
-        <div className="absolute w-[700px] h-[700px] bg-[radial-gradient(circle,rgba(56,189,248,0.1),transparent_70%)] rounded-full blur-3xl animate-pulse-slow" style={{ top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }} />
-      </div>
-
-      {/* Grid overlay */}
-      <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZGVmcz48cGF0dGVybiBpZD0iZ3JpZCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBwYXR0ZXJuVW5pdHM9InVzZXJTcGFjZU9uVXNlIj48cGF0aCBkPSJNIDQwIDAgTCAwIDAgMCA0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMDMpIiBzdHJva2Utd2lkdGg9IjEiLz48L3BhdHRlcm4+PC9kZWZzPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjZ3JpZCkiLz48L3N2Zz4=')] opacity-30 fixed pointer-events-none" />
-
-      {/* Rotating rings */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 border border-cyan-500/10 rounded-full animate-rotate-slow" style={{ transform: 'translate(-50%, -50%)' }} />
-        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 border border-blue-500/10 rounded-full animate-rotate-slow" style={{ transform: 'translate(50%, 50%)', animationDirection: 'reverse' }} />
-        <div className="absolute top-1/2 right-1/3 w-64 h-64 border border-purple-500/10 rounded-full animate-rotate-slow" style={{ transform: 'translate(50%, -50%)', animationDuration: '40s' }} />
-      </div>
-
+    <PageBackground celebrationActive={celebrationActive}>
       {/* Confetti */}
       {celebrationActive && (
         <div className={celebrationFull ? 'celebrate-full' : ''}>
@@ -307,12 +288,9 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Shimmer overlay */}
-      <div className="absolute inset-0 animate-shimmer pointer-events-none opacity-30" />
-
       <div className="relative z-10">
         {/* ─── Header ─────────────────────────────── */}
-        <header className="backdrop-blur-2xl bg-black/50 border-b border-white/[0.08] sticky top-0 z-50 shadow-2xl shadow-black/40">
+        <header className="premium-header sticky top-0 z-50">
           {/* XP Level bar */}
           <div className="h-0.5 w-full bg-white/[0.04] overflow-hidden">
             <div
@@ -406,25 +384,7 @@ export default function Dashboard() {
         {/* ─── Navigation ─────────────────────────── */}
         <nav className="sticky top-14 z-40 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
           <div className="flex items-center justify-between">
-            <div className="inline-flex gap-1 bg-white/5 rounded-2xl p-1.5 border border-white/10 backdrop-blur-sm overflow-x-auto max-w-full">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = currentView === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setCurrentView(item.id)}
-                    title={`${item.label} (${item.shortcut})`}
-                    className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all duration-300 whitespace-nowrap text-sm ${isActive
-                      ? 'bg-gradient-to-r from-cyan-400 to-blue-500 text-white shadow-lg shadow-cyan-500/30 animate-gradient'
-                      : 'text-gray-400 hover:text-white hover:bg-white/10 active:scale-95'}`}
-                  >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-gray-400'}`} />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
+            <PremiumNav items={navItems} active={currentView} onChange={setCurrentView} />
 
             {/* Keyboard shortcuts hint */}
             <button
@@ -505,14 +465,13 @@ export default function Dashboard() {
       {/* ─── Toast notifications ─────────────── */}
       <ToastContainer toasts={toasts} onRemove={removeToast} />
 
-      {/* ─── Floating settings (mobile) ──────── */}
-      <button
-        onClick={() => setShowSettings(true)}
-        className="fixed bottom-6 right-6 z-50 sm:hidden flex items-center justify-center w-12 h-12 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 text-white shadow-lg shadow-cyan-500/30"
-        aria-label="Open settings"
-      >
-        <SettingsIcon className="w-5 h-5" />
-      </button>
-    </div>
+      <FloatingActionMenu
+        options={[
+          { label: 'Focus', icon: Focus, onClick: () => setShowFocusMode(true), accent: 'text-cyan-400' },
+          { label: 'AI Coach', icon: Bot, onClick: () => setShowAICoach(true), accent: 'text-purple-400' },
+          { label: 'Settings', icon: SettingsIcon, onClick: () => setShowSettings(true), accent: 'text-gray-300' },
+        ]}
+      />
+    </PageBackground>
   );
 }

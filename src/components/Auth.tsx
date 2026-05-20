@@ -1,5 +1,7 @@
 ﻿import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
+import Lamp from './ui/Lamp';
 import {
   LogIn, UserPlus, Loader2, Eye, EyeOff,
   Flame, Target, BarChart3, Zap, CheckCircle2, Sparkles,
@@ -109,17 +111,35 @@ function HeroSection() {
   return (
     <section className="flex-1 flex flex-col justify-center px-6 py-10 sm:px-10 lg:px-16 lg:py-20 xl:px-24">
       <div className="max-w-xl mx-auto lg:mx-0">
-        <div className="mb-8"><Logo size="lg" /></div>
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 text-xs font-semibold tracking-wide mb-6">
+        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="mb-6">
+          <Logo size="lg" />
+        </motion.div>
+        <Lamp className="mb-2" />
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15, duration: 0.5 }}
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 text-xs font-semibold tracking-wide mb-6"
+        >
           <Sparkles className="w-3.5 h-3.5" /> Premium habit & task tracker
-        </div>
-        <h1 className="text-4xl sm:text-5xl xl:text-6xl font-extrabold text-white tracking-tight leading-[1.08] mb-5">
+        </motion.div>
+        <motion.h1
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25, duration: 0.6 }}
+          className="text-4xl sm:text-5xl xl:text-6xl font-extrabold text-white tracking-tight leading-[1.08] mb-5"
+        >
           Build habits that{' '}
           <span className="bg-gradient-to-r from-cyan-400 via-blue-400 to-violet-400 bg-clip-text text-transparent">actually stick</span>
-        </h1>
-        <p className="text-lg text-gray-400 leading-relaxed mb-10 max-w-md">
+        </motion.h1>
+        <motion.p
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35, duration: 0.5 }}
+          className="text-lg text-gray-400 leading-relaxed mb-10 max-w-md"
+        >
           HabitFlow combines streaks, tasks, focus sessions, and insights — so you stay consistent without juggling five apps.
-        </p>
+        </motion.p>
         <ul className="grid sm:grid-cols-2 gap-4 mb-10">
           {FEATURES.map(({ icon: Icon, label, desc }) => (
             <li key={label} className="flex gap-3 p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] hover:border-cyan-500/20 hover:bg-white/[0.05] transition-all duration-300">
@@ -166,7 +186,7 @@ function AuthPanel(props: AuthPanelProps) {
   return (
     <section className="flex items-center justify-center px-4 py-10 lg:py-16 lg:px-12 lg:w-[min(480px,42vw)] lg:flex-shrink-0 lg:border-l lg:border-white/[0.06] lg:bg-black/20">
       <div className="w-full max-w-md animate-scale-in">
-        <div className="backdrop-blur-2xl bg-black/60 rounded-3xl shadow-2xl shadow-black/60 border border-white/[0.08] p-8 space-y-6">
+        <div className="premium-card backdrop-blur-2xl bg-black/60 rounded-3xl shadow-2xl shadow-black/60 border border-white/[0.08] p-8 space-y-6">
           <div className="text-center lg:hidden"><Logo size="md" /></div>
           <div className="flex flex-col items-center">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-500/30">

@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { CheckCircle, Circle, Clock, AlertCircle, Sparkles, TrendingUp, Flame, Zap } from 'lucide-react';
+import { CheckCircle, Clock, AlertCircle, Sparkles, TrendingUp, Flame, Zap } from 'lucide-react';
 import { Database } from '../lib/database.types';
 import { checkAndCreateMissedLogs, updateHabitStreaks } from '../lib/habitUtils';
 import { toast } from '../lib/useToast';
@@ -45,7 +46,7 @@ function useAnimatedCounter(target: number, duration = 600): number {
 // Skeleton card
 function SkeletonCard({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="glass-card p-6 border-white/[0.07]">
+    <div className="premium-card p-6 border-white/[0.07]">
       <div className="skeleton h-5 w-32 mb-4" />
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="skeleton h-12 mb-2.5 rounded-xl" style={{ animationDelay: `${i * 80}ms` }} />
@@ -276,15 +277,20 @@ export default function TodayView() {
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }} className="space-y-6">
       {/* Motivational banner */}
-      <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.07] backdrop-blur-sm">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="insight-banner flex items-center gap-3 px-5 py-3.5 rounded-2xl backdrop-blur-sm"
+      >
         <Sparkles className="w-4 h-4 text-yellow-400 flex-shrink-0" />
         <p className="text-sm text-gray-300 flex-1">{motivational}</p>
-      </div>
+      </motion.div>
 
       {/* Progress card */}
-      <div title={`Overall progress ${progress}%`} className="glass-card p-8 border-white/[0.07] shadow-2xl shadow-black/40 hover:shadow-black/50 transition-shadow">
+      <div title={`Overall progress ${progress}%`} className="premium-card p-8 border-white/[0.07] shadow-2xl shadow-black/40 hover:shadow-black/50 transition-shadow">
         <div className="flex items-start justify-between mb-6">
           <div>
             <h2 className="text-2xl font-bold text-white mb-1">Today's Progress</h2>
@@ -389,7 +395,7 @@ export default function TodayView() {
       {/* Habits & Tasks grid */}
       <div className="grid md:grid-cols-2 gap-6">
         {/* Habits */}
-        <div className="glass-card p-6 border-white/[0.07]">
+        <div className="premium-card p-6 border-white/[0.07]">
           <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-cyan-400" />
             Today's Habits
@@ -449,7 +455,7 @@ export default function TodayView() {
         </div>
 
         {/* Tasks */}
-        <div className="glass-card p-6 border-white/[0.07]">
+        <div className="premium-card p-6 border-white/[0.07]">
           <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
             <CheckCircle className="w-5 h-5 text-blue-400" />
             Today's Tasks
@@ -522,6 +528,6 @@ export default function TodayView() {
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
