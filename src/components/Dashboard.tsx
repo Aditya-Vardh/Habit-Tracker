@@ -17,10 +17,13 @@ import FocusMode from './FocusMode';
 import AICoach from './AICoach';
 import ToastContainer from './Toast';
 import { useToast, registerToastHandler } from '../lib/useToast';
-import { getLevel, getLevelProgress, getDailyGreeting, getMotivationalInsight } from '../lib/XPSystem';
+import { getLevel, getLevelProgress, getDailyGreeting, getDailyQuote, estimateTotalXP } from '../lib/XPSystem';
+import LevelBadge from './ui/LevelBadge';
 import PageBackground from './ui/PageBackground';
 import PremiumNav from './ui/PremiumNav';
 import FloatingActionMenu from './ui/FloatingActionMenu';
+import ViewErrorBoundary from './ui/ViewErrorBoundary';
+import { applyTheme, getStoredTheme, setStoredTheme, type ThemePreference } from '../lib/theme';
 
 class ErrorBoundary extends React.Component<{ children?: React.ReactNode; onReset?: () => void }, { hasError: boolean }> {
   constructor(props: any) { super(props); this.state = { hasError: false }; }
@@ -56,7 +59,7 @@ function Avatar({ name, size = 'sm' }: { name: string; size?: 'sm' | 'md' }) {
     .join('');
   const sz = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-10 h-10 text-sm';
   return (
-    <div className={`${sz} rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-white font-bold shadow-lg shadow-cyan-500/30 ring-2 ring-white/10 flex-shrink-0`}>
+    <div className={`${sz} rounded-xl bg-white flex items-center justify-center text-zinc-950 font-bold shadow-lg shadow-white/10 ring-2 ring-white/20 flex-shrink-0`}>
       {initials || '?'}
     </div>
   );
@@ -80,13 +83,12 @@ export default function Dashboard() {
   }, [currentView]);
   const [profile, setProfile] = useState<Database['public']['Tables']['profiles']['Row'] | null>(null);
   const [loading, setLoading] = useState(true);
-  const [darkMode, setDarkMode] = useState(true);
+  const [themePref, setThemePref] = useState<ThemePreference>(() => getStoredTheme());
   const [showFocusMode, setShowFocusMode] = useState(false);
   const [showAICoach, setShowAICoach] = useState(false);
   const [showKeyboardHints, setShowKeyboardHints] = useState(false);
 
-  // Gamification state (estimated from placeholder — real would come from DB)
-  const [xp] = useState(0);
+  const [totalXP, setTotalXP] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
   const [completionRate, setCompletionRate] = useState(0);
   const [habitsCount, setHabitsCount] = useState(0);
@@ -96,6 +98,7 @@ export default function Dashboard() {
   const [celebrationFull, setCelebrationFull] = useState(false);
   const celebrateTimeout = useRef<number | null>(null);
   const lastFullDismiss = useRef<number | null>(null);
+  const hasShownFullForCurrent100 = useRef(false);
 
   const { toasts, toast, removeToast } = useToast();
 
@@ -104,29 +107,40 @@ export default function Dashboard() {
     registerToastHandler((msg, type, dur) => toast[type](msg, dur));
   }, [toast]);
 
-  // Load gamification stats from habits
-  useEffect(() => {
+  const refreshGamification = async () => {
     if (!user) return;
     type HabitStat = Pick<Database['public']['Tables']['habits']['Row'], 'current_streak' | 'best_streak' | 'is_active'>;
     type LogStat = Pick<Database['public']['Tables']['habit_logs']['Row'], 'status'>;
 
-    supabase.from('habits').select('current_streak, best_streak, is_active').eq('user_id', user.id)
-      .then(({ data }) => {
-        const habits = (data ?? []) as HabitStat[];
-        if (!habits.length) return;
-        const active = habits.filter(h => h.is_active);
-        setHabitsCount(active.length);
-        const best = Math.max(...habits.map(h => h.best_streak || 0), 0);
-        setMaxStreak(best);
-      });
-    supabase.from('habit_logs').select('status').eq('user_id', user.id)
-      .then(({ data }) => {
-        const logs = (data ?? []) as LogStat[];
-        if (!logs.length) return;
-        const comp = logs.filter(l => l.status === 'completed').length;
-        const rate = Math.round((comp / logs.length) * 100);
-        setCompletionRate(rate);
-      });
+    const [habitsRes, logsRes, tasksRes] = await Promise.all([
+      supabase.from('habits').select('current_streak, best_streak, is_active').eq('user_id', user.id),
+      supabase.from('habit_logs').select('status').eq('user_id', user.id),
+      supabase.from('task_history').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
+    ]);
+
+    const habits = (habitsRes.data ?? []) as HabitStat[];
+    const logs = (logsRes.data ?? []) as LogStat[];
+    const habitsCompleted = logs.filter(l => l.status === 'completed').length;
+    const tasksCompleted = tasksRes.count ?? 0;
+    const best = habits.length ? Math.max(...habits.map(h => h.best_streak || 0), 0) : 0;
+
+    setHabitsCount(habits.filter(h => h.is_active).length);
+    setMaxStreak(best);
+    if (logs.length) {
+      setCompletionRate(Math.round((habitsCompleted / logs.length) * 100));
+    }
+    setTotalXP(estimateTotalXP(habitsCompleted, tasksCompleted, best));
+  };
+
+  useEffect(() => {
+    refreshGamification();
+    const onData = () => refreshGamification();
+    window.addEventListener('dataChanged', onData);
+    window.addEventListener('itemCompleted', onData);
+    return () => {
+      window.removeEventListener('dataChanged', onData);
+      window.removeEventListener('itemCompleted', onData);
+    };
   }, [user]);
 
   // Keyboard shortcuts
@@ -165,9 +179,16 @@ export default function Dashboard() {
 
     const progressHandler = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
-      if (Number(detail.progress || 0) === 100) {
+      const progress = Number(detail.progress || 0);
+      if (progress < 100) {
+        hasShownFullForCurrent100.current = false;
+        return;
+      }
+      if (progress === 100) {
+        if (hasShownFullForCurrent100.current) return;
         const dismissedAt = lastFullDismiss.current;
         if (dismissedAt && Date.now() - dismissedAt < 5000) return;
+        hasShownFullForCurrent100.current = true;
         setCelebrationColor('#fb7185');
         setCelebrationFull(true);
         setCelebrationActive(true);
@@ -216,9 +237,24 @@ export default function Dashboard() {
 
   const displayName = profile?.full_name || user?.email?.split('@')[0] || 'User';
   const greeting = getDailyGreeting();
-  const motivational = getMotivationalInsight(maxStreak, completionRate, 0);
-  const level = getLevel(xp);
-  const levelPct = getLevelProgress(xp);
+  const dailyQuote = getDailyQuote(user?.id || 'global');
+
+  useEffect(() => {
+    // Ensure first logged-in experience defaults to dark.
+    try {
+      const raw = localStorage.getItem('habitflow:theme');
+      if (!raw) setThemePref('dark');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    setStoredTheme(themePref);
+    applyTheme(themePref);
+  }, [themePref]);
+  const level = getLevel(totalXP);
+  const levelPct = getLevelProgress(totalXP);
 
   if (loading) {
     return (
@@ -260,30 +296,42 @@ export default function Dashboard() {
             if (celebrateTimeout.current) { window.clearTimeout(celebrateTimeout.current); celebrateTimeout.current = null; }
           }}
         >
-          <div className="celebration-content text-center pointer-events-auto p-6 max-w-xl mx-auto">
-            <div className="celebration-badge w-28 h-28 rounded-full mx-auto mb-6 flex items-center justify-center text-4xl shadow-lg">🎉</div>
-            <h1 className="text-4xl sm:text-6xl font-extrabold text-white mb-2 animate-scale-in">You did it!</h1>
-            <p className="text-white/80 mb-4">You've reached 100% of today's goals — amazing work. Keep it up!</p>
-            <div className="flex items-center justify-center gap-3">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setCelebrationActive(false); setCelebrationColor(null); setCelebrationFull(false);
-                  lastFullDismiss.current = Date.now();
-                  if (celebrateTimeout.current) { window.clearTimeout(celebrateTimeout.current); celebrateTimeout.current = null; }
-                }}
-                className="px-6 py-3 rounded-xl bg-white/10 text-white hover:bg-white/20 transition-all"
-              >
-                Nice!
-              </button>
-              <button
-                onClick={(e) => { e.stopPropagation(); setShowAICoach(true); }}
-                className="px-6 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-yellow-400 text-white font-semibold hover:scale-105 transition-transform"
-              >
-                🤖 Coach Tips
-              </button>
+          <div
+            className="celebration-content pointer-events-auto w-full max-w-xl mx-auto p-4 sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="premium-card p-6 sm:p-8 text-center border-white/15 shadow-2xl shadow-black/60">
+              <div className="celebration-badge w-20 h-20 sm:w-24 sm:h-24 rounded-2xl mx-auto mb-6 flex items-center justify-center text-3xl sm:text-4xl shadow-lg">
+                🎉
+              </div>
+              <h1 className="text-4xl sm:text-6xl font-extrabold text-white mb-2 animate-scale-in tracking-tight">
+                You did it!
+              </h1>
+              <p className="text-white/75 mb-6">
+                You’ve reached 100% of today’s goals — amazing work. Keep it up!
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+                <button
+                  onClick={() => {
+                    setCelebrationActive(false); setCelebrationColor(null); setCelebrationFull(false);
+                    lastFullDismiss.current = Date.now();
+                    if (celebrateTimeout.current) { window.clearTimeout(celebrateTimeout.current); celebrateTimeout.current = null; }
+                  }}
+                  className="btn-ghost h-11 px-6 justify-center"
+                >
+                  Nice
+                </button>
+                <button
+                  onClick={() => setShowAICoach(true)}
+                  className="btn-primary h-11 px-6 justify-center"
+                >
+                  Coach Tips
+                </button>
+              </div>
+
+              <div className="sparkles" aria-hidden />
             </div>
-            <div className="sparkles" aria-hidden />
           </div>
         </div>
       )}
@@ -300,81 +348,68 @@ export default function Dashboard() {
           </div>
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-            <div className="flex items-center justify-between gap-3">
-              {/* Left: Logo + User */}
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center justify-between gap-3 min-h-[44px]">
+              <div className="flex items-center gap-3 min-w-0 flex-shrink-0">
                 <Logo size="md" />
                 <div className="hidden sm:flex items-center gap-2.5">
                   <Avatar name={displayName} size="sm" />
-                  <div className="min-w-0">
-                    <p className="text-xs text-gray-500 truncate">{greeting}</p>
-                    <p className="text-sm text-white font-semibold leading-tight truncate">{displayName}</p>
+                  <div>
+                    <p className="text-xs text-zinc-500 truncate leading-none">{greeting}</p>
+                    <p className="text-sm text-white font-semibold leading-tight truncate mt-0.5">{displayName}</p>
                   </div>
                 </div>
               </div>
 
-              {/* Center: Motivational insight (md+) */}
-              <div className="hidden md:flex items-center gap-2 text-xs text-gray-400 bg-white/[0.04] px-4 py-2 rounded-xl border border-white/[0.06] max-w-xs truncate">
-                <span className="truncate">{motivational}</span>
+              <div className="hidden md:flex flex-1 justify-center px-3 min-w-0 max-w-sm mx-2">
+                <div className="flex items-center min-h-[40px] px-4 py-2 rounded-xl border border-white/[0.08] bg-white/[0.04] text-xs text-zinc-400 w-full">
+                  <span className="truncate text-center w-full">{dailyQuote}</span>
+                </div>
               </div>
 
-              {/* Right: Level badge + actions */}
               <div className="flex items-center gap-2 flex-shrink-0">
-                {/* Level pill */}
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/[0.08]">
-                  <Zap className="w-3.5 h-3.5 text-yellow-400" />
-                  <span className="text-xs font-bold text-white">Lv.{level.level}</span>
-                  <span className="text-xs text-gray-500">{level.title}</span>
-                </div>
+                <LevelBadge xp={totalXP} />
 
-                {/* Focus Mode */}
                 <button
                   onClick={() => setShowFocusMode(true)}
                   title="Focus Mode (F)"
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-cyan-400/10 text-gray-400 hover:text-cyan-400 transition-all duration-200 border border-white/[0.08] hover:border-cyan-400/30 active:scale-95"
+                  className="btn-ghost inline-flex items-center justify-center gap-1.5 h-10 px-3 text-sm"
                 >
-                  <Focus className="w-4 h-4" />
-                  <span className="hidden lg:inline text-sm">Focus</span>
+                  <Focus className="w-4 h-4 shrink-0" />
+                  <span className="hidden lg:inline">Focus</span>
                 </button>
 
-                {/* AI Coach */}
                 <button
                   onClick={() => setShowAICoach(prev => !prev)}
                   title="AI Coach (A)"
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition-all duration-200 border active:scale-95 ${showAICoach
-                    ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
-                    : 'bg-white/[0.06] hover:bg-purple-500/10 text-gray-400 hover:text-purple-400 border-white/[0.08] hover:border-purple-500/30'}`}
+                  className={`btn-ghost inline-flex items-center justify-center gap-1.5 h-10 px-3 text-sm ${showAICoach ? 'bg-white/15 text-white border-white/25' : ''}`}
                 >
-                  <Bot className="w-4 h-4" />
-                  <span className="hidden lg:inline text-sm">Coach</span>
+                  <Bot className="w-4 h-4 shrink-0" />
+                  <span className="hidden lg:inline">Coach</span>
                 </button>
 
-                {/* Dark/Light toggle */}
                 <button
-                  onClick={() => setDarkMode(prev => !prev)}
+                  onClick={() => setThemePref((p) => (p === 'light' ? 'dark' : 'light'))}
                   title="Toggle theme"
-                  className="p-2 rounded-xl bg-white/[0.06] hover:bg-white/10 text-gray-400 hover:text-white transition-all border border-white/[0.08] active:scale-95"
+                  className="inline-flex items-center justify-center h-10 w-10 rounded-xl bg-white/[0.06] hover:bg-white/10 text-zinc-400 hover:text-white border border-white/[0.08] active:scale-95"
                 >
-                  {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  {themePref === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
                 </button>
 
-                {/* Settings */}
                 <button
                   onClick={() => setShowSettings(true)}
                   title="Settings"
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 text-gray-300 hover:text-white transition-all duration-200 border border-white/[0.08] hover:border-white/20 active:scale-95"
+                  className="btn-ghost inline-flex items-center justify-center gap-1.5 h-10 px-3 text-sm"
                 >
-                  <SettingsIcon className="w-4 h-4" />
-                  <span className="hidden sm:inline text-sm">Settings</span>
+                  <SettingsIcon className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Settings</span>
                 </button>
 
-                {/* Sign Out */}
                 <button
                   onClick={handleSignOut}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-red-500/15 text-gray-300 hover:text-red-300 transition-all duration-200 border border-white/[0.08] hover:border-red-500/30 active:scale-95"
+                  className="btn-ghost inline-flex items-center justify-center gap-1.5 h-10 px-3 text-sm hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300"
                 >
-                  <LogOut className="w-4 h-4" />
-                  <span className="hidden sm:inline text-sm">Sign Out</span>
+                  <LogOut className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Sign Out</span>
                 </button>
               </div>
             </div>
@@ -382,15 +417,14 @@ export default function Dashboard() {
         </header>
 
         {/* ─── Navigation ─────────────────────────── */}
-        <nav className="sticky top-14 z-40 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
-          <div className="flex items-center justify-between">
+        <nav className="sticky top-[52px] z-40 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+          <div className="flex items-center justify-between gap-4 min-h-[52px]">
             <PremiumNav items={navItems} active={currentView} onChange={setCurrentView} />
 
-            {/* Keyboard shortcuts hint */}
             <button
               onClick={() => setShowKeyboardHints(prev => !prev)}
               title="Keyboard shortcuts (?)"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-gray-600 hover:text-gray-300 transition-colors text-xs border border-transparent hover:border-white/10"
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-xl text-zinc-500 hover:text-white transition-colors text-xs border border-white/[0.08] hover:border-white/15 hover:bg-white/[0.04] shrink-0"
             >
               <Keyboard className="w-3.5 h-3.5" />
               <span>Shortcuts</span>
@@ -424,10 +458,26 @@ export default function Dashboard() {
 
         {/* ─── Main content ────────────────────────── */}
         <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 ${viewAnim}`}>
-          {currentView === 'today' && <TodayView />}
-          {currentView === 'habits' && <HabitsView />}
-          {currentView === 'tasks' && <TasksView />}
-          {currentView === 'history' && <HistoryView />}
+          {currentView === 'today' && (
+            <ViewErrorBoundary viewName="Today">
+              <TodayView />
+            </ViewErrorBoundary>
+          )}
+          {currentView === 'habits' && (
+            <ViewErrorBoundary viewName="Habits">
+              <HabitsView />
+            </ViewErrorBoundary>
+          )}
+          {currentView === 'tasks' && (
+            <ViewErrorBoundary viewName="Tasks">
+              <TasksView />
+            </ViewErrorBoundary>
+          )}
+          {currentView === 'history' && (
+            <ViewErrorBoundary viewName="History">
+              <HistoryView />
+            </ViewErrorBoundary>
+          )}
         </main>
       </div>
 
@@ -438,7 +488,7 @@ export default function Dashboard() {
             fallback={
               <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
                 <div className="text-center">
-                  <Loader2 className="w-10 h-10 text-cyan-400 animate-spin mx-auto mb-2" />
+                  <Loader2 className="w-10 h-10 text-white/80 animate-spin mx-auto mb-2" />
                   <p className="text-gray-300 text-sm">Loading settings…</p>
                 </div>
               </div>

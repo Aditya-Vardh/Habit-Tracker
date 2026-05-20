@@ -6,6 +6,7 @@ import { X, Trash2, RefreshCw, DownloadCloud, Sun, Moon, Database as DatabaseIco
 
 import { supabase } from '../lib/supabase';
 import type { Database } from '../lib/database.types';
+import { applyTheme, getStoredTheme, setStoredTheme, type ThemePreference } from '../lib/theme';
 
 export default function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, signOut } = useAuth();
@@ -24,30 +25,10 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
   const [fullNameInput, setFullNameInput] = useState('');
   const [usernameInput, setUsernameInput] = useState('');
   const [providerList, setProviderList] = useState<string[] | null>(null);
-  const [theme, setTheme] = useState<'dark' | 'light' | 'system'>('dark');
+  const [theme, setTheme] = useState<ThemePreference>(() => getStoredTheme());
   const [exporting, setExporting] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
-
-  // Apply theme to document immediately when changed
-  const applyTheme = (t: 'dark' | 'light' | 'system') => {
-    try {
-      const root = document.documentElement;
-      if (t === 'dark') {
-        root.classList.add('dark');
-      } else if (t === 'light') {
-        root.classList.remove('dark');
-      } else {
-        // system
-        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (prefersDark) root.classList.add('dark'); else root.classList.remove('dark');
-      }
-    } catch {
-      // ignore (server rendering or unavailable document)
-    }
-  };
-
-
 
   useEffect(() => {
     if (!open) {
@@ -57,12 +38,18 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
     }
   }, [open]);
 
+  // Always open full settings when invoked
+  useEffect(() => {
+    if (open) setExpanded(true);
+  }, [open]);
+
   const ensureUser = () => {
     if (!user) throw new Error('Not authenticated');
     return user.id;
   };
 
   useEffect(() => {
+    setStoredTheme(theme);
     applyTheme(theme);
   }, [theme]);
 
@@ -246,68 +233,15 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
 
   return (
     <div>
-      {/* Floating preview (compact) */}
-      {!expanded && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in">
-          <div className="bg-black/60 backdrop-blur border border-white/10 rounded-xl w-72 p-4 shadow-lg">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white">Settings</h3>
-              <div className="flex items-center gap-2">
-                <button onClick={() => setExpanded(true)} className="px-2 py-1 rounded bg-white/5 text-white">Open</button>
-                <button onClick={onClose} className="p-1 rounded bg-white/5 text-white"><X className="w-4 h-4" /></button>
-              </div>
-            </div>
-
-            <div className="mt-3 space-y-3">
-              <div>
-                <label className="text-sm text-gray-300 mb-1 block">Theme</label>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setTheme('dark')} className={`px-2 py-1 rounded ${theme === 'dark' ? 'bg-white/5' : 'bg-black/20'}`}><Moon className="w-4 h-4" /></button>
-                  <button onClick={() => setTheme('light')} className={`px-2 py-1 rounded ${theme === 'light' ? 'bg-white/5' : 'bg-black/20'}`}><Sun className="w-4 h-4" /></button>
-                  <button onClick={() => setTheme('system')} className={`px-2 py-1 rounded ${theme === 'system' ? 'bg-white/5' : 'bg-black/20'}`}>Sys</button>
-                </div>
-              </div>
-
-              <div>
-                <label className="text-sm text-gray-300 mb-1 block">Name</label>
-                <input value={fullNameInput} onChange={(e) => setFullNameInput(e.target.value)} className="px-2 py-1 rounded bg-black/20 text-white w-full" />
-              </div>
-
-              <div>
-                <label className="text-sm text-gray-300 mb-1 block">Username</label>
-                <input value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)} className="px-2 py-1 rounded bg-black/20 text-white w-full" />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button onClick={handleSaveProfile} className="px-3 py-2 rounded bg-cyan-400/20 text-cyan-200">Save</button>
-                <button onClick={() => setShowAdvanced(!showAdvanced)} className="px-2 py-1 rounded bg-white/5 text-white">Advanced</button>
-              </div>
-
-              {accountMessage && (
-                <div className={`${accountMessage.type === 'success' ? 'bg-green-500/20 border-green-500/30 text-green-200' : 'bg-red-500/20 border-red-500/30 text-red-200'} px-3 py-2 rounded text-sm mt-2`}>{accountMessage.text}</div>
-              )}
-
-              {showAdvanced && (
-                <div className="mt-2 space-y-2 text-sm text-gray-300">
-                  <div>Advanced options are available in the full settings.</div>
-                  <button onClick={() => setExpanded(true)} className="px-3 py-2 rounded bg-white/5">Open Full Settings</button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Full settings modal */}
       {expanded && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 animate-fade-in">
-          <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl max-w-2xl w-full p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 animate-fade-in" onClick={onClose}>
+          <div className="premium-card border-white/15 rounded-2xl max-w-2xl w-full p-6 shadow-2xl shadow-black/70 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-2xl font-bold text-white">Settings</h2>
               <div className="flex items-center gap-2">
-                <button onClick={() => setShowAdvanced(!showAdvanced)} className="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-white">{showAdvanced ? 'Hide Advanced' : 'Show Advanced'}</button>
-                <button onClick={() => setExpanded(false)} className="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-white">Collapse</button>
-                <button onClick={onClose} className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white"><X className="w-4 h-4" /></button>
+                <button onClick={() => setShowAdvanced(!showAdvanced)} className="btn-ghost h-10 px-3 text-sm">{showAdvanced ? 'Hide Advanced' : 'Show Advanced'}</button>
+                <button onClick={onClose} className="btn-ghost h-10 w-10 p-0 inline-flex items-center justify-center"><X className="w-4 h-4" /></button>
               </div>
             </div>
 
@@ -431,7 +365,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
               )}
 
               {/* Account section */}
-              <div className="bg-black/30 border border-white/10 p-4 rounded-lg">
+              <div className="glass-card border-white/[0.08] p-5">
                 <h3 className="text-lg font-semibold text-white mb-2">Account</h3>
                 <p className="text-gray-300 mb-3">View and update your profile settings.</p>
 
@@ -448,20 +382,20 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
 
                   <div>
                     <label className="text-sm text-gray-300 mb-1 block">Full name</label>
-                    <input value={fullNameInput} onChange={(e) => setFullNameInput(e.target.value)} className="px-3 py-2 rounded-md bg-black/20 border border-white/10 text-white" />
+                    <input value={fullNameInput} onChange={(e) => setFullNameInput(e.target.value)} className="input-mono w-full" />
                   </div>
 
                   <div>
                     <label className="text-sm text-gray-300 mb-1 block">Username</label>
-                    <input value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)} className="px-3 py-2 rounded-md bg-black/20 border border-white/10 text-white" />
+                    <input value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)} className="input-mono w-full" />
                   </div>
 
                   <div>
                     <label className="text-sm text-gray-300 mb-1 block">Theme</label>
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => setTheme('dark')} className={`px-3 py-2 rounded-md ${theme === 'dark' ? 'bg-white/5' : 'bg-black/20'}`}><Moon className="w-4 h-4 inline-block mr-2" /> Dark</button>
-                      <button onClick={() => setTheme('light')} className={`px-3 py-2 rounded-md ${theme === 'light' ? 'bg-white/5' : 'bg-black/20'}`}><Sun className="w-4 h-4 inline-block mr-2" /> Light</button>
-                      <button onClick={() => setTheme('system')} className={`px-3 py-2 rounded-md ${theme === 'system' ? 'bg-white/5' : 'bg-black/20'}`}>System</button>
+                    <div className="inline-flex gap-1 bg-white/[0.04] rounded-xl p-1 border border-white/[0.08]">
+                      <button onClick={() => setTheme('dark')} className={`h-9 px-3 rounded-lg text-xs font-semibold transition-colors ${theme === 'dark' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'}`}><Moon className="w-4 h-4 inline-block mr-2" /> Dark</button>
+                      <button onClick={() => setTheme('light')} className={`h-9 px-3 rounded-lg text-xs font-semibold transition-colors ${theme === 'light' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'}`}><Sun className="w-4 h-4 inline-block mr-2" /> Light</button>
+                      <button onClick={() => setTheme('system')} className={`h-9 px-3 rounded-lg text-xs font-semibold transition-colors ${theme === 'system' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'}`}>System</button>
                     </div>
                   </div>
                 </div>
@@ -470,7 +404,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
                   <button
                     onClick={handleSaveProfile}
                     disabled={accountLoading}
-                    className="px-4 py-2 rounded-lg bg-cyan-400/20 text-cyan-200 border border-cyan-400/30 hover:bg-cyan-400/30"
+                    className="btn-primary h-11 px-5"
                   >
                     {accountLoading ? 'Saving…' : 'Save Profile & Preferences'}
                   </button>

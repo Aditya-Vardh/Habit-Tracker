@@ -1,4 +1,5 @@
 import { TrendingUp } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 export default function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   const sizeClasses = {
@@ -8,19 +9,27 @@ export default function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   };
 
   return (
-    <div className="flex items-center gap-2 group cursor-pointer">
+    <motion.div
+      whileHover={{ y: -1 }}
+      className="flex items-center gap-2 group cursor-pointer select-none"
+    >
       <div className={`${sizeClasses[size]} relative`}>
-        <div className="absolute inset-0 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-xl rotate-12 group-hover:rotate-6 transition-transform duration-300 shadow-lg shadow-cyan-500/30"></div>
-        <div className="absolute inset-0.5 bg-black/20 rounded-lg flex items-center justify-center">
-          <TrendingUp className={`${size === 'sm' ? 'w-4 h-4' : size === 'md' ? 'w-5 h-5' : 'w-7 h-7'} text-cyan-400 group-hover:text-cyan-300 transition-colors`} />
+        <motion.div
+          className="absolute inset-0 rounded-xl bg-gradient-to-br from-white via-zinc-200 to-zinc-400 shadow-lg shadow-white/15"
+          animate={{ rotate: [10, 16, 10] }}
+          transition={{ duration: 4.5, ease: 'easeInOut', repeat: Infinity }}
+        />
+        <div className="absolute inset-[2px] bg-black rounded-[10px] flex items-center justify-center border border-white/10">
+          <TrendingUp className={`${size === 'sm' ? 'w-4 h-4' : size === 'md' ? 'w-5 h-5' : 'w-7 h-7'} text-white group-hover:scale-110 transition-transform duration-300`} />
         </div>
       </div>
-      <span className={`font-bold bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent group-hover:from-cyan-300 group-hover:to-blue-400 transition-all ${
-        size === 'sm' ? 'text-lg' : size === 'md' ? 'text-xl' : 'text-2xl'
-      }`}>
+      <span
+        className={`font-bold gradient-text transition-all ${
+          size === 'sm' ? 'text-lg' : size === 'md' ? 'text-xl' : 'text-2xl'
+        }`}
+      >
         HabitFlow
       </span>
-    </div>
+    </motion.div>
   );
 }
-

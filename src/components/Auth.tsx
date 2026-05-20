@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import Lamp from './ui/Lamp';
@@ -7,12 +7,19 @@ import {
   Flame, Target, BarChart3, Zap, CheckCircle2, Sparkles,
 } from 'lucide-react';
 import Logo from './Logo';
+import { applyTheme } from '../lib/theme';
 
 const FEATURES = [
   { icon: Flame, label: 'Streak tracking', desc: 'Build momentum day by day' },
   { icon: Target, label: 'Smart tasks', desc: 'Priorities that actually stick' },
   { icon: BarChart3, label: 'Rich history', desc: 'See progress over time' },
   { icon: Zap, label: 'Focus mode', desc: 'Deep work without distractions' },
+] as const;
+
+const HERO_STATS = [
+  { label: 'Active users', value: '12k+' },
+  { label: 'Habit completion', value: '84%' },
+  { label: 'Avg streak', value: '19d' },
 ] as const;
 
 export default function Auth() {
@@ -25,6 +32,11 @@ export default function Auth() {
   const [showPassword, setShowPassword] = useState(false);
   const [shakeError, setShakeError] = useState(false);
   const { signIn, signUp, signInWithGoogle } = useAuth();
+
+  // Keep landing page premium-dark and consistent.
+  useEffect(() => {
+    applyTheme('dark');
+  }, []);
 
   const triggerShake = () => {
     setShakeError(true);
@@ -60,11 +72,10 @@ export default function Auth() {
     }
   };
 
-  const inputClass =
-    'w-full px-4 py-3 bg-white/[0.06] border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-400/60 focus:border-cyan-400/50 transition-all duration-200 input-glow';
+  const inputClass = 'input-mono placeholder-gray-500';
 
   return (
-    <div className="min-h-screen relative overflow-hidden bg-[#030712]">
+    <div className="min-h-screen relative overflow-hidden bg-black">
       <LandingBackground />
       <div className="relative z-10 min-h-screen flex flex-col lg:flex-row">
         <HeroSection />
@@ -97,12 +108,15 @@ export default function Auth() {
 function LandingBackground() {
   return (
     <>
-      <div className="absolute inset-0 bg-gradient-to-br from-[#030712] via-[#0f172a] to-[#030712] animate-gradient" />
+      <div className="absolute inset-0" style={{ background: 'var(--bg-base)' }} />
+      <div className="absolute inset-0 page-noise" />
+      <div className="absolute inset-0 page-grid" />
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-32 -left-32 w-[520px] h-[520px] bg-gradient-to-br from-cyan-500/25 via-blue-600/10 to-transparent rounded-full blur-3xl animate-float" />
-        <div className="absolute top-1/3 -right-24 w-[480px] h-[480px] bg-gradient-to-br from-violet-600/20 via-fuchsia-500/10 to-transparent rounded-full blur-3xl animate-float-reverse" />
+        <div className="absolute -top-32 -left-32 w-[520px] h-[520px] rounded-full blur-3xl animate-float" style={{ background: 'var(--orb-1)' }} />
+        <div className="absolute top-1/3 -right-24 w-[480px] h-[480px] rounded-full blur-3xl animate-float-reverse" style={{ background: 'var(--orb-2)' }} />
+        <div className="absolute -bottom-24 left-1/3 w-[420px] h-[420px] rounded-full blur-3xl animate-pulse-slow" style={{ background: 'var(--orb-3)' }} />
       </div>
-      <div className="absolute inset-0 animate-shimmer pointer-events-none opacity-[0.12]" />
+      <div className="absolute inset-0 animate-shimmer pointer-events-none opacity-[0.08]" />
     </>
   );
 }
@@ -119,7 +133,7 @@ function HeroSection() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15, duration: 0.5 }}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 text-xs font-semibold tracking-wide mb-6"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-zinc-200 text-xs font-semibold tracking-wide mb-6"
         >
           <Sparkles className="w-3.5 h-3.5" /> Premium habit & task tracker
         </motion.div>
@@ -130,7 +144,7 @@ function HeroSection() {
           className="text-4xl sm:text-5xl xl:text-6xl font-extrabold text-white tracking-tight leading-[1.08] mb-5"
         >
           Build habits that{' '}
-          <span className="bg-gradient-to-r from-cyan-400 via-blue-400 to-violet-400 bg-clip-text text-transparent">actually stick</span>
+          <span className="gradient-text">actually stick</span>
         </motion.h1>
         <motion.p
           initial={{ opacity: 0, y: 16 }}
@@ -140,17 +154,37 @@ function HeroSection() {
         >
           HabitFlow combines streaks, tasks, focus sessions, and insights — so you stay consistent without juggling five apps.
         </motion.p>
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.38, duration: 0.45 }}
+          className="grid grid-cols-3 gap-3 mb-8 max-w-md"
+        >
+          {HERO_STATS.map((s) => (
+            <div key={s.label} className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5">
+              <p className="text-sm font-bold text-white tabular-nums">{s.value}</p>
+              <p className="text-[10px] text-zinc-500 uppercase tracking-wide mt-0.5">{s.label}</p>
+            </div>
+          ))}
+        </motion.div>
         <ul className="grid sm:grid-cols-2 gap-4 mb-10">
-          {FEATURES.map(({ icon: Icon, label, desc }) => (
-            <li key={label} className="flex gap-3 p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] hover:border-cyan-500/20 hover:bg-white/[0.05] transition-all duration-300">
-              <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 flex items-center justify-center border border-cyan-500/20">
-                <Icon className="w-5 h-5 text-cyan-400" />
+          {FEATURES.map(({ icon: Icon, label, desc }, idx) => (
+            <motion.li
+              key={label}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.42 + idx * 0.07, duration: 0.35 }}
+              whileHover={{ y: -2 }}
+              className="flex gap-3 p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] hover:border-white/20 hover:bg-white/[0.05] transition-all duration-300"
+            >
+              <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center border border-white/15">
+                <Icon className="w-5 h-5 text-white" />
               </div>
               <div>
                 <p className="font-semibold text-white text-sm">{label}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{desc}</p>
               </div>
-            </li>
+            </motion.li>
           ))}
         </ul>
         <ProductPreview />
@@ -184,13 +218,15 @@ type AuthPanelProps = {
 function AuthPanel(props: AuthPanelProps) {
   const { isLogin, setIsLogin, email, setEmail, password, setPassword, fullName, setFullName, error, setError, isLoading, setIsLoading, showPassword, setShowPassword, shakeError, inputClass, handleSubmit, signInWithGoogle, triggerShake } = props;
   return (
-    <section className="flex items-center justify-center px-4 py-10 lg:py-16 lg:px-12 lg:w-[min(480px,42vw)] lg:flex-shrink-0 lg:border-l lg:border-white/[0.06] lg:bg-black/20">
+    <section className="flex items-center justify-center px-4 py-10 lg:py-16 lg:px-12 lg:w-[min(500px,42vw)] lg:flex-shrink-0 lg:border-l lg:border-white/[0.06] lg:bg-black/20">
       <div className="w-full max-w-md animate-scale-in">
-        <div className="premium-card backdrop-blur-2xl bg-black/60 rounded-3xl shadow-2xl shadow-black/60 border border-white/[0.08] p-8 space-y-6">
+        <div className="premium-card backdrop-blur-2xl bg-black/60 rounded-3xl shadow-2xl shadow-black/60 border border-white/[0.10] p-8 space-y-6 relative overflow-hidden">
+          <div className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+          <div className="absolute -top-20 -right-16 w-48 h-48 rounded-full blur-3xl pointer-events-none bg-white/[0.04]" />
           <div className="text-center lg:hidden"><Logo size="md" /></div>
           <div className="flex flex-col items-center">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-500/30">
-              {isLogin ? <LogIn className="w-7 h-7 text-white" /> : <UserPlus className="w-7 h-7 text-white" />}
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white shadow-lg shadow-white/20 text-zinc-950">
+              {isLogin ? <LogIn className="w-7 h-7" /> : <UserPlus className="w-7 h-7" />}
             </div>
             <div className="text-center mt-3">
               <h2 className="text-2xl font-bold text-white tracking-tight">{isLogin ? 'Welcome back' : 'Create account'}</h2>
@@ -218,7 +254,7 @@ function AuthPanel(props: AuthPanelProps) {
               </div>
             </div>
             {error && <div className={`bg-red-500/10 border border-red-500/20 text-red-300 px-4 py-3 rounded-xl text-sm ${shakeError ? 'animate-shake' : ''}`}>{error}</div>}
-            <button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-cyan-400 to-blue-500 text-white font-semibold py-3 rounded-xl hover:from-cyan-500 hover:to-blue-600 transition-all shadow-lg shadow-cyan-500/25 disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98]">
+            <button type="submit" disabled={isLoading} className="btn-primary w-full h-12 disabled:opacity-50 gap-2 relative overflow-hidden">
               {isLoading ? <><Loader2 className="w-5 h-5 animate-spin" /> Processing…</> : isLogin ? 'Sign In' : 'Create Account'}
             </button>
           </form>
@@ -256,7 +292,7 @@ function AuthPanel(props: AuthPanelProps) {
           </div>
           <div className="text-center">
             <button type="button" onClick={() => { setIsLogin(!isLogin); setError(''); }} className="text-sm text-gray-500 hover:text-gray-300">
-              {isLogin ? <>Don&apos;t have an account? <span className="text-cyan-400 font-semibold">Sign up</span></> : <>Already have an account? <span className="text-cyan-400 font-semibold">Sign in</span></>}
+              {isLogin ? <>Don&apos;t have an account? <span className="text-white font-semibold">Sign up</span></> : <>Already have an account? <span className="text-white font-semibold">Sign in</span></>}
             </button>
           </div>
         </div>
@@ -272,10 +308,16 @@ function ProductPreview() {
     { emoji: '💧', title: 'Drink Water', done: false, streak: 5 },
   ];
   return (
-    <div className="hidden md:block glass-card p-5 shadow-2xl shadow-cyan-500/5 border-cyan-500/10 max-w-md">
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.6, duration: 0.45 }}
+      className="hidden md:block glass-card p-5 shadow-2xl shadow-black/40 border-white/10 max-w-md relative overflow-hidden"
+    >
+      <div className="absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold text-white">Today</span>
-        <span className="text-xs text-cyan-400 font-medium">Live preview</span>
+        <span className="text-xs text-white font-medium">Live preview</span>
       </div>
       <ul className="space-y-2.5 mt-4">
         {habits.map((h) => (
@@ -288,10 +330,10 @@ function ProductPreview() {
         ))}
       </ul>
       <div className="mt-4 pt-4 border-t border-white/[0.06] flex justify-between text-xs text-gray-500">
-        <span>Today&apos;s progress</span><span className="text-cyan-400 font-semibold">67% complete</span>
+        <span>Today&apos;s progress</span><span className="text-white font-semibold">67% complete</span>
       </div>
       <div className="mt-2 h-1.5 rounded-full bg-white/[0.06] overflow-hidden"><div className="h-full w-2/3 xp-bar-inner rounded-full" /></div>
-    </div>
+    </motion.div>
   );
 }
 

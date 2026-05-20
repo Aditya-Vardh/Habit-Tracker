@@ -69,10 +69,10 @@ export default function FocusMode({ onClose, habitName }: FocusModeProps) {
     const ss = String(timeLeft % 60).padStart(2, '0');
 
     return (
-        <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-2xl flex flex-col items-center justify-center transition-all">
+        <div className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-2xl flex flex-col items-center justify-center transition-all">
             {/* Ambient glow */}
             <div className="absolute inset-0 pointer-events-none">
-                <div className={`absolute w-[600px] h-[600px] rounded-full blur-3xl top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-1000 ${done ? 'bg-green-500/20' : running ? 'bg-cyan-500/15' : 'bg-blue-500/10'}`} />
+                <div className={`absolute w-[680px] h-[680px] rounded-full blur-3xl top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-1000 ${done ? 'bg-white/12' : running ? 'bg-white/10' : 'bg-white/6'}`} />
             </div>
 
             {/* Close button */}
@@ -83,12 +83,13 @@ export default function FocusMode({ onClose, habitName }: FocusModeProps) {
                 <X className="w-5 h-5" />
             </button>
 
-            <div className="relative z-10 flex flex-col items-center gap-10 animate-fade-in">
+            <div className="relative z-10 w-full max-w-[520px] px-4 sm:px-0 animate-fade-in">
+                <div className="premium-card p-6 sm:p-8 border-white/15 shadow-2xl shadow-black/60">
                 {/* Header */}
                 <div className="text-center">
                     <div className="flex items-center justify-center gap-2 mb-2">
-                        <Focus className="w-5 h-5 text-cyan-400" />
-                        <span className="text-cyan-400 text-sm font-semibold tracking-widest uppercase">Focus Mode</span>
+                        <Focus className="w-5 h-5 text-white" />
+                        <span className="text-white/80 text-sm font-semibold tracking-[0.22em] uppercase">Focus Mode</span>
                     </div>
                     {habitName && (
                         <p className="text-gray-400 text-base">{habitName}</p>
@@ -96,26 +97,27 @@ export default function FocusMode({ onClose, habitName }: FocusModeProps) {
                 </div>
 
                 {/* Timer ring */}
-                <div className="relative w-64 h-64">
+                <div className="mt-8 flex items-center justify-center">
+                  <div className="relative w-64 h-64">
                     <svg className="w-64 h-64 -rotate-90" viewBox="0 0 220 220">
-                        <circle cx="110" cy="110" r={r} stroke="rgba(255,255,255,0.05)" strokeWidth="6" fill="none" />
+                        <circle cx="110" cy="110" r={r} stroke="rgba(255,255,255,0.06)" strokeWidth="6" fill="none" />
                         <circle
                             cx="110" cy="110" r={r}
-                            stroke={done ? '#4ade80' : running ? '#22d3ee' : '#3b82f6'}
+                            stroke={done ? '#ffffff' : running ? '#ffffff' : '#a1a1aa'}
                             strokeWidth="6"
                             fill="none"
                             strokeDasharray={circ}
                             strokeDashoffset={circ * pct}
                             strokeLinecap="round"
                             className="transition-all duration-1000 ease-linear"
-                            style={{ filter: `drop-shadow(0 0 12px ${done ? '#4ade80' : running ? '#22d3ee' : '#3b82f6'})` }}
+                            style={{ filter: `drop-shadow(0 0 14px ${done ? '#ffffff' : running ? '#ffffff' : '#a1a1aa'})` }}
                         />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
                         {done ? (
                             <div className="text-center animate-scale-in">
-                                <Check className="w-14 h-14 text-green-400 mx-auto mb-1" />
-                                <p className="text-green-400 font-semibold text-sm">Session Complete!</p>
+                                <Check className="w-14 h-14 text-white mx-auto mb-1" />
+                                <p className="text-white/85 font-semibold text-sm">Session Complete</p>
                             </div>
                         ) : (
                             <>
@@ -124,18 +126,19 @@ export default function FocusMode({ onClose, habitName }: FocusModeProps) {
                             </>
                         )}
                     </div>
+                  </div>
                 </div>
 
                 {/* Preset buttons */}
                 {!running && !done && (
-                    <div className="flex gap-2">
+                    <div className="mt-7 flex gap-2 justify-center">
                         {PRESETS.map((p, i) => (
                             <button
                                 key={p.label}
                                 onClick={() => { setSelectedPreset(i); reset(i); }}
-                                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${selectedPreset === i
-                                    ? 'bg-cyan-400/20 text-cyan-300 border-cyan-400/40'
-                                    : 'bg-white/[0.05] text-gray-400 border-white/[0.08] hover:bg-white/10'}`}
+                                className={`h-10 px-4 rounded-xl text-sm font-semibold transition-all border active:scale-95 ${selectedPreset === i
+                                    ? 'bg-white/[0.14] text-white border-white/25'
+                                    : 'bg-white/[0.05] text-gray-400 border-white/[0.08] hover:bg-white/10 hover:text-white'}`}
                             >
                                 {p.label}
                             </button>
@@ -144,19 +147,22 @@ export default function FocusMode({ onClose, habitName }: FocusModeProps) {
                 )}
 
                 {/* Controls */}
-                <div className="flex items-center gap-4">
+                <div className="mt-8 flex items-center justify-center gap-4">
                     <button
                         onClick={() => reset()}
-                        className="p-3.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] text-gray-400 hover:text-white transition-all border border-white/[0.08] active:scale-95"
+                        className="btn-ghost h-12 w-12 p-0 inline-flex items-center justify-center"
+                        title="Reset"
                     >
                         <RotateCcw className="w-5 h-5" />
                     </button>
 
                     <button
                         onClick={toggleTimer}
-                        className={`px-10 py-4 rounded-2xl font-bold text-white text-lg shadow-xl transition-all active:scale-95 ${done
-                            ? 'bg-gradient-to-r from-green-400 to-emerald-500 shadow-green-500/30'
-                            : 'bg-gradient-to-r from-cyan-400 to-blue-500 shadow-cyan-500/30 hover:shadow-cyan-500/50'}`}
+                        className={`h-12 px-10 rounded-2xl font-bold text-white text-lg shadow-xl transition-all active:scale-95 border ${done
+                            ? 'bg-white text-zinc-950 border-white/20 shadow-white/10'
+                            : running
+                              ? 'bg-white/[0.12] hover:bg-white/[0.16] border-white/20 shadow-black/40'
+                              : 'bg-white text-zinc-950 border-white/20 shadow-white/10 hover:bg-white/90'}`}
                     >
                         {done ? (
                             <span className="flex items-center gap-2"><RotateCcw className="w-5 h-5" /> Again</span>
@@ -170,12 +176,13 @@ export default function FocusMode({ onClose, habitName }: FocusModeProps) {
 
                 {done && (
                     <div className="text-center animate-fade-in">
-                        <p className="text-white/60 text-sm">Great session! 🎉 You earned XP for staying focused.</p>
-                        <button onClick={onClose} className="mt-3 text-cyan-400 text-sm hover:text-cyan-300 transition-colors">
+                        <p className="mt-7 text-white/65 text-sm">Great session — you earned XP for staying focused.</p>
+                        <button onClick={onClose} className="mt-3 text-white/80 text-sm hover:text-white transition-colors">
                             Return to Dashboard →
                         </button>
                     </div>
                 )}
+                </div>
             </div>
         </div>
     );

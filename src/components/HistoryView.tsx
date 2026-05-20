@@ -1,7 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Calendar, CheckCircle, XCircle, Filter, TrendingUp, Award, Trash2, ChevronLeft, ChevronRight, BarChart2, Target } from 'lucide-react';
+import ViewHeader from './ui/ViewHeader';
 import { Database } from '../lib/database.types';
 import { toast } from '../lib/useToast';
 
@@ -78,6 +80,14 @@ export default function HistoryView() {
   const [profileCreatedAt, setProfileCreatedAt] = useState<string | null>(null);
   const [isNewUser, setIsNewUser] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [heatHover, setHeatHover] = useState<{
+    date: string;
+    total: number;
+    habitsCompleted: number;
+    tasksCompleted: number;
+    x: number;
+    y: number;
+  } | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -186,6 +196,56 @@ export default function HistoryView() {
 
   const trend = getTrendInsight();
 
+  const heatmap = useMemo(() => {
+    // last 16 weeks (112 days), start at Monday
+    const weeks = 16;
+    const days = weeks * 7;
+    const today = new Date();
+    const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const start = new Date(end);
+    start.setDate(start.getDate() - (days - 1));
+
+    const toKey = (d: Date) => d.toISOString().slice(0, 10);
+    const addDays = (d: Date, n: number) => {
+      const x = new Date(d);
+      x.setDate(x.getDate() + n);
+      return x;
+    };
+
+    const habitByDay = new Map<string, number>();
+    habitLogs.forEach((l) => {
+      if (l.status !== 'completed') return;
+      const k = l.date;
+      habitByDay.set(k, (habitByDay.get(k) || 0) + 1);
+    });
+
+    const taskByDay = new Map<string, number>();
+    taskHistory.forEach((t) => {
+      const rawDate =
+        (t as any).completed_at ||
+        (t as any).archived_at ||
+        (t as any).created_at ||
+        null;
+      if (!rawDate) return;
+      const k = new Date(rawDate).toISOString().slice(0, 10);
+      taskByDay.set(k, (taskByDay.get(k) || 0) + 1);
+    });
+
+    const cells: { date: string; inRange: boolean; habitsCompleted: number; tasksCompleted: number; total: number }[] = [];
+    for (let i = 0; i < days; i++) {
+      const d = addDays(start, i);
+      const key = toKey(d);
+      const inRange = d <= end;
+      const habitsCompleted = habitByDay.get(key) || 0;
+      const tasksCompleted = taskByDay.get(key) || 0;
+      const total = habitsCompleted + tasksCompleted;
+      cells.push({ date: key, inRange, habitsCompleted, tasksCompleted, total });
+    }
+
+    const max = Math.max(1, ...cells.map((c) => c.total));
+    return { weeks, days, cells, max };
+  }, [habitLogs, taskHistory]);
+
   if (loading) {
     return (
       <div className="space-y-6 animate-fade-in">
@@ -199,39 +259,157 @@ export default function HistoryView() {
   }
 
   const statCards = [
-    { label: 'Completed', value: animCompleted, icon: CheckCircle, color: 'from-green-500/20 to-emerald-500/10', border: 'border-green-500/20', iconColor: 'text-green-400', textColor: 'text-green-300', ring: '#34d399' },
-    { label: 'Missed', value: animMissed, icon: XCircle, color: 'from-red-500/20 to-rose-500/10', border: 'border-red-500/20', iconColor: 'text-red-400', textColor: 'text-red-300', ring: '#f87171' },
-    { label: 'Success Rate', value: `${animRate}%`, icon: TrendingUp, color: 'from-blue-500/20 to-cyan-500/10', border: 'border-blue-500/20', iconColor: 'text-blue-400', textColor: 'text-blue-300', ring: '#22d3ee' },
-    { label: 'Tasks Done', value: animTasks, icon: Award, color: 'from-purple-500/20 to-pink-500/10', border: 'border-purple-500/20', iconColor: 'text-purple-400', textColor: 'text-purple-300', ring: '#a78bfa' },
+    { label: 'Completed', value: animCompleted, icon: CheckCircle },
+    { label: 'Missed', value: animMissed, icon: XCircle },
+    { label: 'Success Rate', value: `${animRate}%`, icon: TrendingUp },
+    { label: 'Tasks Done', value: animTasks, icon: Award },
   ];
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div>
-        <h2 className="text-2xl font-bold text-white">History & Analytics</h2>
-        <p className="text-sm text-gray-500 mt-0.5">Review your past achievements and discover patterns</p>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }} className="view-page">
+      <ViewHeader
+        title="History & Analytics"
+        subtitle="Review your past achievements and discover patterns"
+        hint="Filter by date or switch between habit logs, calendar, and tasks"
+      />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {statCards.map((card, i) => {
+          const Icon = card.icon;
+          return (
+            <motion.div
+              key={card.label}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.06, duration: 0.35 }}
+              whileHover={{ y: -3, scale: 1.02 }}
+              className="premium-card p-5 group cursor-default"
+            >
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center group-hover:bg-white/10 group-hover:border-white/15 transition-colors">
+                  <Icon className="w-5 h-5 text-white" />
+                </div>
+                <span className="text-2xl font-bold text-white tabular-nums">{card.value}</span>
+              </div>
+              <p className="text-xs font-medium text-zinc-500 uppercase tracking-wide">{card.label}</p>
+            </motion.div>
+          );
+        })}
       </div>
 
-      {/* Stats cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((card, i) => (
-          <div
-            key={card.label}
-            style={{ animationDelay: `${i * 60}ms` }}
-            className={`backdrop-blur-xl bg-gradient-to-br ${card.color} rounded-2xl p-5 border ${card.border} animate-slide-up hover:scale-[1.02] transition-all duration-200`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <card.icon className={`w-5 h-5 ${card.iconColor}`} />
-              <span className="text-2xl font-black text-white animate-counter-up">{card.value}</span>
-            </div>
-            <p className={`text-xs font-semibold ${card.textColor}`}>{card.label}</p>
+      {/* Activity heatmap */}
+      <div className="premium-card p-5 border-white/[0.10] overflow-hidden relative">
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+              <BarChart2 className="w-4 h-4 text-white" />
+              Activity Heatmap
+            </h3>
+            <p className="text-xs text-zinc-500 mt-0.5">Habits + tasks completed per day (last 16 weeks)</p>
           </div>
-        ))}
+          <div className="flex items-center gap-2 text-[10px] text-zinc-500">
+            <span>Less</span>
+            <div className="flex items-center gap-1">
+              {[
+                'heat-cell-0',
+                'heat-cell-1',
+                'heat-cell-2',
+                'heat-cell-3',
+              ].map((cls) => (
+                <div key={cls} className={`w-3.5 h-3.5 rounded-[5px] border ${cls}`} />
+              ))}
+            </div>
+            <span>More</span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <div className="inline-grid grid-flow-col auto-cols-max gap-2 p-1.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+            {Array.from({ length: heatmap.weeks }).map((_, weekIdx) => (
+              <div key={weekIdx} className="grid grid-rows-7 gap-1">
+                {Array.from({ length: 7 }).map((_, dayIdx) => {
+                  const idx = weekIdx * 7 + dayIdx;
+                  const cell = heatmap.cells[idx];
+                  const t = cell.total;
+                  // perceptual scaling: small non-zero values still look “filled”
+                  const intensity = t === 0 ? 0 : Math.sqrt(Math.min(1, t / heatmap.max));
+                  const level = t === 0 ? 0 : intensity < 0.45 ? 1 : intensity < 0.78 ? 2 : 3;
+                  const cls = [
+                    'heat-cell-0 hover:opacity-90',
+                    'heat-cell-1 hover:opacity-95',
+                    'heat-cell-2 hover:opacity-100',
+                    'heat-cell-3 hover:opacity-100',
+                  ][level];
+                  const muted = cell.inRange ? '' : 'opacity-35';
+                  return (
+                    <motion.button
+                      key={cell.date}
+                      type="button"
+                      initial={{ opacity: 0, scale: 0.98 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.25, delay: Math.min(weekIdx * 0.01, 0.15) }}
+                      className={`w-5 h-5 rounded-[7px] border ${cls} ${muted} transition-opacity active:scale-95`}
+                      onMouseEnter={(e) => {
+                        const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                        setHeatHover({
+                          date: cell.date,
+                          total: cell.total,
+                          habitsCompleted: cell.habitsCompleted,
+                          tasksCompleted: cell.tasksCompleted,
+                          x: rect.left + rect.width / 2,
+                          y: rect.top,
+                        });
+                      }}
+                      onMouseMove={(e) => {
+                        const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                        setHeatHover((prev) =>
+                          prev
+                            ? { ...prev, x: rect.left + rect.width / 2, y: rect.top }
+                            : {
+                                date: cell.date,
+                                total: cell.total,
+                                habitsCompleted: cell.habitsCompleted,
+                                tasksCompleted: cell.tasksCompleted,
+                                x: rect.left + rect.width / 2,
+                                y: rect.top,
+                              },
+                        );
+                      }}
+                      onMouseLeave={() => setHeatHover(null)}
+                      aria-label={`${cell.date}: ${cell.total} total (${cell.habitsCompleted} habits, ${cell.tasksCompleted} tasks)`}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {!heatmap.cells.some((c) => c.total > 0) && (
+          <div className="mt-4 text-xs text-zinc-500">
+            No completions yet — once you complete habits or tasks, the heatmap will light up.
+          </div>
+        )}
+
+        {heatHover && (
+          <div
+            className="fixed z-[200] pointer-events-none"
+            style={{ left: heatHover.x, top: heatHover.y, transform: 'translate(-50%, -10px)' }}
+          >
+            <div className="premium-card px-3 py-2 border-white/15 shadow-2xl shadow-black/70">
+              <p className="text-[10px] text-zinc-500">{heatHover.date}</p>
+              <p className="text-xs text-white font-semibold tabular-nums">
+                {heatHover.total} total
+                <span className="text-zinc-500 font-normal"> · {heatHover.habitsCompleted} habits · {heatHover.tasksCompleted} tasks</span>
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Trend Insight */}
       {trend && (
-        <div className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl border ${trend.positive ? 'bg-green-500/[0.08] border-green-500/20' : 'bg-yellow-500/[0.08] border-yellow-500/20'}`}>
+        <div className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl border ${trend.positive ? 'bg-white/[0.06] border-white/15' : 'bg-white/[0.04] border-white/10'}`}>
           <p className="text-sm text-gray-300">{trend.text}</p>
         </div>
       )}
@@ -241,13 +419,13 @@ export default function HistoryView() {
         <div className="glass-card border-white/[0.07] p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-semibold text-white flex items-center gap-2">
-              <Target className="w-5 h-5 text-cyan-400" />
+              <Target className="w-5 h-5 text-white" />
               Productivity Metrics
             </h3>
           </div>
           <div className="flex items-center gap-6 flex-wrap">
-            <ProgressRing value={stats.completionRate} color="#22d3ee" size={90} label="Habit Rate" />
-            <ProgressRing value={Math.min(Math.round((taskHistory.length / Math.max(stats.total / 4, 1)) * 100), 100)} color="#a78bfa" size={90} label="Task Rate" />
+            <ProgressRing value={stats.completionRate} color="#ffffff" size={90} label="Habit Rate" />
+            <ProgressRing value={Math.min(Math.round((taskHistory.length / Math.max(stats.total / 4, 1)) * 100), 100)} color="#a1a1aa" size={90} label="Task Rate" />
             <div className="flex-1 min-w-[160px] space-y-3">
               <div>
                 <div className="flex justify-between text-xs mb-1">
@@ -255,7 +433,7 @@ export default function HistoryView() {
                   <span className="text-white font-semibold">{stats.thisWeek}</span>
                 </div>
                 <div className="h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full transition-all duration-700" style={{ width: `${Math.min((stats.thisWeek / Math.max(stats.completed / 4, 1)) * 100, 100)}%` }} />
+                  <div className="h-full progress-bar-mono" style={{ width: `${Math.min((stats.thisWeek / Math.max(stats.completed / 4, 1)) * 100, 100)}%` }} />
                 </div>
               </div>
               <div>
@@ -264,7 +442,7 @@ export default function HistoryView() {
                   <span className="text-white font-semibold">{stats.lastWeek}</span>
                 </div>
                 <div className="h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-blue-400 to-purple-500 rounded-full transition-all duration-700" style={{ width: `${Math.min((stats.lastWeek / Math.max(stats.completed / 4, 1)) * 100, 100)}%` }} />
+                  <div className="h-full progress-bar-mono rounded-full transition-all duration-700 opacity-70" style={{ width: `${Math.min((stats.lastWeek / Math.max(stats.completed / 4, 1)) * 100, 100)}%` }} />
                 </div>
               </div>
             </div>
@@ -288,7 +466,7 @@ export default function HistoryView() {
                 key={v}
                 onClick={() => setView(v)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${view === v
-                  ? 'bg-gradient-to-r from-cyan-400 to-blue-500 text-white shadow-sm'
+                  ? 'bg-white text-zinc-950 shadow-sm shadow-white/10'
                   : 'text-gray-500 hover:text-gray-300'}`}
               >
                 {v === 'habits' ? 'Log List' : v === 'calendar' ? '🗓 Calendar' : '✅ Tasks Done'}
@@ -299,14 +477,14 @@ export default function HistoryView() {
           <div className="flex gap-2 items-center flex-wrap">
             <Filter className="w-4 h-4 text-gray-600" />
             {view !== 'calendar' && (
-              <select value={dateFilter} onChange={e => setDateFilter(e.target.value)} className="px-3 py-1.5 bg-white/[0.05] border border-white/[0.08] rounded-xl text-gray-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyan-400/40 transition-all duration-200">
+              <select value={dateFilter} onChange={e => setDateFilter(e.target.value)} className="px-3 py-1.5 bg-white/[0.05] border border-white/[0.08] rounded-xl text-gray-300 text-xs focus:outline-none focus:ring-2 focus:ring-white/20 transition-all duration-200">
                 <option value="all">All Time</option>
                 <option value="week">Last 7 Days</option>
                 <option value="month">Last Month</option>
               </select>
             )}
             {view === 'habits' && (
-              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="px-3 py-1.5 bg-white/[0.05] border border-white/[0.08] rounded-xl text-gray-300 text-xs focus:outline-none focus:ring-2 focus:ring-cyan-400/40 transition-all duration-200">
+              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="px-3 py-1.5 bg-white/[0.05] border border-white/[0.08] rounded-xl text-gray-300 text-xs focus:outline-none focus:ring-2 focus:ring-white/20 transition-all duration-200">
                 <option value="all">All Status</option>
                 <option value="completed">Completed</option>
                 <option value="missed">Missed</option>
@@ -396,62 +574,74 @@ export default function HistoryView() {
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-semibold text-white">{currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h3>
                 <div className="flex items-center gap-1">
-                  <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))} className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.10] text-gray-400 transition-colors border border-white/[0.06]">
+                  <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))} className="btn-ghost h-9 w-9 p-0 inline-flex items-center justify-center">
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <button onClick={() => setCurrentMonth(new Date())} className="px-3 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.10] text-gray-400 text-xs transition-colors border border-white/[0.06]">Today</button>
-                  <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))} className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.10] text-gray-400 transition-colors border border-white/[0.06]">
+                  <button onClick={() => setCurrentMonth(new Date())} className="btn-ghost h-9 px-3 text-xs">Today</button>
+                  <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))} className="btn-ghost h-9 w-9 p-0 inline-flex items-center justify-center">
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-1">
-                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                  <div key={day} className="text-center text-gray-600 text-[10px] py-2 font-semibold uppercase tracking-wider">{day}</div>
-                ))}
+              <div className="premium-card p-4 border-white/[0.08]">
+                <div className="grid grid-cols-7 gap-2">
+                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
+                    <div key={day} className="text-center text-zinc-500 text-[10px] py-1.5 font-semibold uppercase tracking-wider">{day}</div>
+                  ))}
                 {(() => {
                   const year = currentMonth.getFullYear();
                   const month = currentMonth.getMonth();
                   const daysInMonth = new Date(year, month + 1, 0).getDate();
+                  // shift to Monday-start calendar
                   const firstDay = new Date(year, month, 1).getDay();
+                  const firstDayMon = (firstDay + 6) % 7;
                   const days = [];
-                  for (let i = 0; i < firstDay; i++) days.push(<div key={`e-${i}`} className="aspect-square" />);
+                  for (let i = 0; i < firstDayMon; i++) days.push(<div key={`e-${i}`} className="aspect-square" />);
                   for (let i = 1; i <= daysInMonth; i++) {
                     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
                     const dayLogs = calendarLogs.filter(l => l.date === dateStr);
                     const completedCount = dayLogs.filter(l => l.status === 'completed').length;
                     const missedCount = dayLogs.filter(l => l.status === 'missed').length;
                     const isToday = new Date().toISOString().split('T')[0] === dateStr;
-                    let bgClass = 'bg-white/[0.03] border-white/[0.05]';
-                    if (completedCount >= 5) bgClass = 'bg-green-500/70 border-green-400/80 shadow-[0_0_12px_rgba(34,197,94,0.4)]';
-                    else if (completedCount >= 3) bgClass = 'bg-green-500/40 border-green-500/60';
-                    else if (completedCount > 0) bgClass = 'bg-green-500/20 border-green-500/40';
-                    else if (missedCount > 0) bgClass = 'bg-red-500/10 border-red-500/20';
+                    const total = completedCount + missedCount;
+                    const intensity = total === 0 ? 0 : Math.sqrt(Math.min(1, total / 6));
+                    const level = total === 0 ? 0 : intensity < 0.45 ? 1 : intensity < 0.78 ? 2 : 3;
+                    const bgClass = [
+                      'bg-white/[0.03] border-white/[0.06]',
+                      'bg-emerald-500/20 border-emerald-500/35',
+                      'bg-emerald-500/35 border-emerald-500/50',
+                      'bg-emerald-500/55 border-emerald-400/70',
+                    ][level];
                     days.push(
-                      <div key={i} className={`aspect-square rounded-xl border flex flex-col items-center justify-center relative group transition-all duration-200 cursor-default hover:scale-110 ${bgClass} ${isToday ? 'ring-2 ring-cyan-400 ring-offset-1 ring-offset-black' : ''}`}>
-                        <span className={`text-xs font-semibold ${completedCount > 0 ? 'text-white' : 'text-gray-500'}`}>{i}</span>
-                        {completedCount > 0 && (
-                          <div className="flex gap-0.5 mt-0.5">
-                            {[...Array(Math.min(3, completedCount))].map((_, idx) => <div key={idx} className="w-1 h-1 rounded-full bg-white/60" />)}
-                            {completedCount > 3 && <div className="text-white/60 leading-none text-[8px]">+</div>}
+                      <div key={i} className={`aspect-square rounded-xl border flex flex-col items-center justify-center relative group transition-all duration-200 cursor-default hover:scale-[1.06] ${bgClass} ${isToday ? 'ring-2 ring-white/30 ring-offset-1 ring-offset-black' : ''}`}>
+                        <span className={`text-xs font-semibold ${total > 0 ? 'text-white' : 'text-zinc-500'}`}>{i}</span>
+                        {total > 0 && (
+                          <div className="flex gap-0.5 mt-0.5 opacity-80">
+                            {[...Array(Math.min(3, total))].map((_, idx) => <div key={idx} className="w-1 h-1 rounded-full bg-white/70" />)}
+                            {total > 3 && <div className="text-white/70 leading-none text-[8px]">+</div>}
                           </div>
                         )}
-                        <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-black/95 text-white text-[10px] px-2.5 py-1.5 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 pointer-events-none border border-white/10 shadow-lg">
-                          <span className="text-green-400">✓{completedCount}</span> <span className="text-red-400">✗{missedCount}</span>
+                        <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 premium-card text-white text-[10px] px-2.5 py-1.5 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 pointer-events-none border-white/15 shadow-lg">
+                          <span className="text-white">✓{completedCount}</span> <span className="text-zinc-500">✗{missedCount}</span>
                         </div>
                       </div>
                     );
                   }
                   return days;
                 })()}
-              </div>
+                </div>
 
-              <div className="flex items-center gap-4 text-[10px] text-gray-600">
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-md bg-white/[0.04] border border-white/[0.05]" /> None</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-md bg-green-500/20 border border-green-500/40" /> 1-2</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-md bg-green-500/40 border border-green-500/60" /> 3-4</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-md bg-green-500/70 border border-green-400/80" /> 5+</div>
+                <div className="mt-4 flex items-center gap-2 text-[10px] text-zinc-500 justify-end">
+                  <span>Less</span>
+                  <div className="flex items-center gap-1">
+                    <div className="w-3.5 h-3.5 rounded-[6px] border bg-white/[0.03] border-white/[0.06]" />
+                    <div className="w-3.5 h-3.5 rounded-[6px] border bg-emerald-500/20 border-emerald-500/35" />
+                    <div className="w-3.5 h-3.5 rounded-[6px] border bg-emerald-500/35 border-emerald-500/50" />
+                    <div className="w-3.5 h-3.5 rounded-[6px] border bg-emerald-500/55 border-emerald-400/70" />
+                  </div>
+                  <span>More</span>
+                </div>
               </div>
             </div>
           )}
@@ -511,6 +701,6 @@ export default function HistoryView() {
           )}
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

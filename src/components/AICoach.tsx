@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { X, Bot, Send, Sparkles, TrendingUp, Zap, Clock } from 'lucide-react';
+import { X, Bot, Send, Sparkles, TrendingUp, Zap } from 'lucide-react';
 
 interface Message {
     id: number;
@@ -131,18 +131,18 @@ export default function AICoach({ onClose, maxStreak = 0, completionRate = 0, ha
 
     return (
         <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-end sm:justify-end p-4 sm:p-6 pointer-events-none">
-            <div className="pointer-events-auto w-full max-w-sm h-[550px] flex flex-col glass-card border-white/[0.12] shadow-2xl shadow-black/60 animate-slide-up overflow-hidden">
+            <div className="pointer-events-auto w-full max-w-sm h-[560px] flex flex-col premium-card border-white/15 shadow-2xl shadow-black/60 animate-slide-up overflow-hidden">
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08] flex-shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center shadow-lg shadow-purple-500/30">
+                        <div className="w-9 h-9 rounded-xl bg-white/[0.08] border border-white/[0.10] flex items-center justify-center">
                             <Bot className="w-5 h-5 text-white" />
                         </div>
                         <div>
                             <p className="text-white font-semibold text-sm">AI Habit Coach</p>
                             <div className="flex items-center gap-1.5">
-                                <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                                <p className="text-xs text-gray-500">Always ready to help</p>
+                                <div className="w-1.5 h-1.5 rounded-full bg-white/70 animate-pulse" />
+                                <p className="text-xs text-zinc-500">Always ready</p>
                             </div>
                         </div>
                     </div>
@@ -157,16 +157,16 @@ export default function AICoach({ onClose, maxStreak = 0, completionRate = 0, ha
                 {/* Stats bar */}
                 <div className="flex items-center gap-3 px-5 py-2.5 bg-white/[0.03] border-b border-white/[0.05] flex-shrink-0">
                     <div className="flex items-center gap-1.5 text-xs">
-                        <Zap className="w-3.5 h-3.5 text-orange-400" />
-                        <span className="text-gray-400">{maxStreak}d streak</span>
+                        <Zap className="w-3.5 h-3.5 text-white" />
+                        <span className="text-zinc-400 tabular-nums">{maxStreak}d streak</span>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs">
-                        <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
-                        <span className="text-gray-400">{completionRate}% rate</span>
+                        <TrendingUp className="w-3.5 h-3.5 text-white" />
+                        <span className="text-zinc-400 tabular-nums">{completionRate}% rate</span>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs">
-                        <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                        <span className="text-gray-400">{habitsCount} habits</span>
+                        <Sparkles className="w-3.5 h-3.5 text-white" />
+                        <span className="text-zinc-400 tabular-nums">{habitsCount} habits</span>
                     </div>
                 </div>
 
@@ -175,14 +175,14 @@ export default function AICoach({ onClose, maxStreak = 0, completionRate = 0, ha
                     {messages.map(msg => (
                         <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                             {msg.role === 'coach' && (
-                                <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center mr-2 mt-0.5 flex-shrink-0">
+                                <div className="w-6 h-6 rounded-lg bg-white/[0.08] border border-white/[0.10] flex items-center justify-center mr-2 mt-0.5 flex-shrink-0">
                                     <Bot className="w-3.5 h-3.5 text-white" />
                                 </div>
                             )}
                             <div
                                 className={`max-w-[85%] px-4 py-2.5 rounded-2xl text-sm whitespace-pre-wrap leading-relaxed ${msg.role === 'user'
-                                        ? 'bg-gradient-to-br from-cyan-400 to-blue-500 text-white rounded-br-sm'
-                                        : 'bg-white/[0.07] text-gray-200 border border-white/[0.08] rounded-bl-sm'
+                                        ? 'bg-white text-zinc-950 rounded-br-sm'
+                                        : 'bg-white/[0.06] text-zinc-200 border border-white/[0.08] rounded-bl-sm'
                                     }`}
                             >
                                 {msg.text}
@@ -192,7 +192,7 @@ export default function AICoach({ onClose, maxStreak = 0, completionRate = 0, ha
 
                     {typing && (
                         <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center flex-shrink-0">
+                            <div className="w-6 h-6 rounded-lg bg-white/[0.08] border border-white/[0.10] flex items-center justify-center flex-shrink-0">
                                 <Bot className="w-3.5 h-3.5 text-white" />
                             </div>
                             <div className="bg-white/[0.07] border border-white/[0.08] px-4 py-2.5 rounded-2xl rounded-bl-sm">
@@ -229,13 +229,13 @@ export default function AICoach({ onClose, maxStreak = 0, completionRate = 0, ha
                         value={input}
                         onChange={e => setInput(e.target.value)}
                         placeholder="Ask anything about your habits..."
-                        className="flex-1 bg-white/[0.06] border border-white/[0.10] rounded-xl px-4 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-400/40 focus:border-purple-400/40 transition-all"
+                        className="flex-1 bg-white/[0.06] border border-white/[0.10] rounded-xl px-4 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-white/20 focus:border-white/20 transition-all"
                         disabled={typing}
                     />
                     <button
                         type="submit"
                         disabled={!input.trim() || typing}
-                        className="p-2.5 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 text-white hover:from-purple-400 hover:to-blue-400 transition-all active:scale-95 disabled:opacity-40 shadow-lg shadow-purple-500/20"
+                        className="p-2.5 rounded-xl bg-white text-zinc-950 hover:bg-white/90 transition-all active:scale-95 disabled:opacity-40 shadow-lg shadow-black/40 border border-white/15"
                     >
                         <Send className="w-4 h-4" />
                     </button>

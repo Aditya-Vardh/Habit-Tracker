@@ -247,10 +247,10 @@ export default function TodayView() {
   const circumference = 2 * Math.PI * 56;
 
   const getProgressGlow = () => {
-    if (progress >= 100) return 'drop-shadow(0 0 16px rgba(52,211,153,0.7))';
-    if (progress >= 75) return 'drop-shadow(0 0 12px rgba(34,211,238,0.6))';
-    if (progress >= 50) return 'drop-shadow(0 0 10px rgba(34,211,238,0.5))';
-    if (progress > 0) return 'drop-shadow(0 0 8px rgba(34,211,238,0.4))';
+    if (progress >= 100) return 'drop-shadow(0 0 20px rgba(255,255,255,0.5))';
+    if (progress >= 75) return 'drop-shadow(0 0 14px rgba(255,255,255,0.35))';
+    if (progress >= 50) return 'drop-shadow(0 0 12px rgba(255,255,255,0.25))';
+    if (progress > 0) return 'drop-shadow(0 0 8px rgba(255,255,255,0.15))';
     return 'none';
   };
 
@@ -276,8 +276,19 @@ export default function TodayView() {
     );
   }
 
+  const sortedHabits = [...habits].sort((a, b) => {
+    const aDone = habitLogs[a.id]?.status === 'completed';
+    const bDone = habitLogs[b.id]?.status === 'completed';
+    if (aDone !== bDone) return aDone ? 1 : -1;
+    // stable-ish: higher streaks first among incompletes
+    const as = a.current_streak || 0;
+    const bs = b.current_streak || 0;
+    if (as !== bs) return bs - as;
+    return a.title.localeCompare(b.title);
+  });
+
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }} className="space-y-6">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }} className="view-page">
       {/* Motivational banner */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -285,7 +296,7 @@ export default function TodayView() {
         transition={{ duration: 0.4 }}
         className="insight-banner flex items-center gap-3 px-5 py-3.5 rounded-2xl backdrop-blur-sm"
       >
-        <Sparkles className="w-4 h-4 text-yellow-400 flex-shrink-0" />
+        <Sparkles className="w-4 h-4 text-white flex-shrink-0" />
         <p className="text-sm text-gray-300 flex-1">{motivational}</p>
       </motion.div>
 
@@ -326,18 +337,18 @@ export default function TodayView() {
               />
               <defs>
                 <linearGradient id="progressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#22d3ee" />
-                  <stop offset="100%" stopColor="#3b82f6" />
+                  <stop offset="0%" stopColor="#52525b" />
+                  <stop offset="100%" stopColor="#fafafa" />
                 </linearGradient>
                 <linearGradient id="progressGradComplete" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#34d399" />
-                  <stop offset="100%" stopColor="#22d3ee" />
+                  <stop offset="0%" stopColor="#e4e4e7" />
+                  <stop offset="100%" stopColor="#ffffff" />
                 </linearGradient>
               </defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-3xl font-black text-white animate-counter-up">{animProgress}%</span>
-              {progress === 100 && <span className="text-xs text-green-400 font-semibold mt-0.5">Done! 🎉</span>}
+              {progress === 100 && <span className="text-xs text-white font-semibold mt-0.5">Done! 🎉</span>}
             </div>
           </div>
 
@@ -346,7 +357,7 @@ export default function TodayView() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm">
-                  <Flame className="w-4 h-4 text-cyan-400" />
+                  <Flame className="w-4 h-4 text-white" />
                   <span className="text-gray-400">Habits</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -355,7 +366,7 @@ export default function TodayView() {
                   {habits.length > 0 && (
                     <div className="w-16 h-1 bg-white/[0.06] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full transition-all duration-700"
+                        className="h-full progress-bar-mono"
                         style={{ width: `${habits.length > 0 ? (completedHabitsCount / habits.length) * 100 : 0}%` }}
                       />
                     </div>
@@ -413,7 +424,7 @@ export default function TodayView() {
                 <p className="text-gray-700 text-xs">Go to Habits tab to create your first habit!</p>
               </div>
             ) : (
-              habits.map((habit, i) => {
+              sortedHabits.map((habit, i) => {
                 const log = habitLogs[habit.id];
                 const isCompleted = log?.status === 'completed';
                 const isCompleting = completingHabits.has(habit.id);

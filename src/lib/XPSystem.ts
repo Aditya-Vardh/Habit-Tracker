@@ -48,6 +48,26 @@ export function getLevelProgress(xp: number): number {
     return Math.round((earned / range) * 100);
 }
 
+export function getXPProgressDetails(xp: number) {
+    const level = getLevel(xp);
+    const progressPct = getLevelProgress(xp);
+    const xpInLevel = xp - level.minXP;
+    const xpToNext =
+        level.maxXP === 99999 ? 0 : Math.max(0, level.maxXP - xp);
+    const nextLevel =
+        level.maxXP === 99999
+            ? null
+            : LEVELS.find((l) => l.level === level.level + 1) ?? null;
+    return {
+        level,
+        progressPct,
+        xpInLevel,
+        xpToNext,
+        nextLevel,
+        totalXP: xp,
+    };
+}
+
 export function estimateTotalXP(habitsCompleted: number, tasksCompleted: number, maxStreak: number): number {
     return habitsCompleted * 10 + tasksCompleted * 15 + Math.min(maxStreak * 5, 200);
 }
@@ -83,4 +103,36 @@ export function getDailyGreeting(): string {
     if (h < 17) return 'Good afternoon';
     if (h < 21) return 'Good evening';
     return 'Good night';
+}
+
+const DAILY_QUOTES = [
+  'Discipline beats motivation.',
+  'Small steps. Every day.',
+  'Show up — even if it’s messy.',
+  'Consistency is a superpower.',
+  'Start where you are. Use what you have.',
+  'Your future self is watching.',
+  'Make it easy. Then make it automatic.',
+  'One good decision at a time.',
+  'Progress over perfection.',
+  'Win the day — then repeat.',
+  'You don’t need more time. You need a plan.',
+  'Focus is saying no to the noise.',
+];
+
+function hashString(input: string) {
+  // simple deterministic hash
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Stable “random” quote that changes once per day. */
+export function getDailyQuote(seed: string = 'global', date = new Date()): string {
+  const key = `${date.toISOString().slice(0, 10)}:${seed}`;
+  const idx = hashString(key) % DAILY_QUOTES.length;
+  return DAILY_QUOTES[idx];
 }

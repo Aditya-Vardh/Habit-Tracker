@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { Plus, Edit2, Trash2, CheckCircle, Clock, AlertCircle, X, ListTodo, Zap, BarChart2, GripVertical } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Plus, Edit2, Trash2, CheckCircle, Clock, AlertCircle, X, ListTodo, GripVertical } from 'lucide-react';
+import ViewHeader from './ui/ViewHeader';
+import StatPills from './ui/StatPills';
 import { Database } from '../lib/database.types';
 import { toast } from '../lib/useToast';
 
@@ -11,15 +14,15 @@ type TaskUpdate = Database['public']['Tables']['tasks']['Update'];
 type TaskHistoryInsert = Database['public']['Tables']['task_history']['Insert'];
 
 const priorityConfig = {
-  low: { bg: 'bg-green-500/10', text: 'text-green-400', border: 'border-green-500/20', bar: '#10b981', glow: 'shadow-green-500/20', label: 'Low' },
-  medium: { bg: 'bg-yellow-500/10', text: 'text-yellow-400', border: 'border-yellow-500/20', bar: '#f59e0b', glow: 'shadow-yellow-500/20', label: 'Medium' },
-  high: { bg: 'bg-red-500/10', text: 'text-red-400', border: 'border-red-500/20', bar: '#ef4444', glow: 'shadow-red-500/20', label: 'High' },
+  low: { bg: 'bg-white/[0.05]', text: 'text-zinc-400', border: 'border-white/[0.10]', bar: '#a1a1aa', glow: 'shadow-black/30', label: 'Low' },
+  medium: { bg: 'bg-white/[0.07]', text: 'text-zinc-200', border: 'border-white/[0.12]', bar: '#ffffff', glow: 'shadow-black/30', label: 'Medium' },
+  high: { bg: 'bg-white/[0.10]', text: 'text-white', border: 'border-white/[0.16]', bar: '#ffffff', glow: 'shadow-black/30', label: 'High' },
 };
 
 const statusConfig = {
-  pending: { bg: 'bg-gray-500/10', text: 'text-gray-400', label: 'Pending', dot: 'bg-gray-500' },
-  in_progress: { bg: 'bg-blue-500/10', text: 'text-blue-400', label: 'In Progress', dot: 'bg-blue-400' },
-  completed: { bg: 'bg-green-500/10', text: 'text-green-400', label: 'Completed', dot: 'bg-green-400' },
+  pending: { bg: 'bg-white/[0.05]', text: 'text-zinc-400', label: 'Pending', dot: 'bg-white/30' },
+  in_progress: { bg: 'bg-white/[0.07]', text: 'text-zinc-200', label: 'In Progress', dot: 'bg-white/60' },
+  completed: { bg: 'bg-white/[0.10]', text: 'text-white', label: 'Completed', dot: 'bg-white' },
 };
 
 export default function TasksView() {
@@ -88,6 +91,9 @@ export default function TasksView() {
       let list: Task[] = data || [];
       if (list.length === 0) { await createSampleTasks(); return; }
       list = loadStoredOrder(list);
+      // keep incomplete tasks on top, completed sink to bottom
+      const rank = (s: Task['status']) => (s === 'completed' ? 2 : s === 'in_progress' ? 1 : 0);
+      list = [...list].sort((a, b) => rank(a.status) - rank(b.status));
       setTasks(list);
       persistTaskOrder(list);
     } catch (error) {
@@ -200,50 +206,32 @@ export default function TasksView() {
     );
   }
 
-  const inputClass = 'w-full px-4 py-3 bg-white/[0.05] border border-white/10 rounded-xl text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-cyan-400/50 focus:border-cyan-400/40 transition-all duration-200 text-sm';
+  const inputClass = 'input-mono';
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-white">My Tasks</h2>
-          <p className="text-sm text-gray-500 mt-0.5">
-            {completionRate}% complete · {inProgressCount} in progress
-          </p>
-          <p className="text-xs text-gray-400 mt-1">Drag tasks to reorder your list</p>
-        </div>
-        <button
-          onClick={() => openModal()}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-white text-sm font-semibold hover:from-cyan-500 hover:to-blue-600 transition-all duration-200 shadow-lg shadow-cyan-500/25 hover:scale-105 active:scale-95"
-        >
-          <Plus className="w-4 h-4" /> New Task
-        </button>
-      </div>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="view-page">
+      <ViewHeader
+        title="My Tasks"
+        subtitle={`${completionRate}% complete · ${inProgressCount} in progress`}
+        hint="Drag cards to reorder · tap a stat to filter"
+        actionLabel="New Task"
+        actionIcon={Plus}
+        onAction={() => openModal()}
+      />
 
-      {/* Stats bar (hover for details) */}
-      <div className="grid grid-cols-4 gap-3">
-        {[
-          { label: 'All', count: tasks.length, color: 'text-gray-300', active: filter === 'all', id: 'all' as const },
-          { label: 'Pending', count: pendingCount, color: 'text-gray-400', active: filter === 'pending', id: 'pending' as const },
-          { label: 'In Progress', count: inProgressCount, color: 'text-blue-400', active: filter === 'in_progress', id: 'in_progress' as const },
-          { label: 'Done', count: completedCount, color: 'text-green-400', active: filter === 'completed', id: 'completed' as const },
-        ].map(s => (
-          <button
-            key={s.id}
-            onClick={() => setFilter(s.id)}
-            className={`p-3 rounded-xl text-left transition-all border ${s.active
-              ? 'bg-white/[0.08] border-white/20'
-              : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.06]'}`}
-          >
-            <p className={`text-xl font-black ${s.color}`}>{s.count}</p>
-            <p className="text-xs text-gray-600 mt-0.5">{s.label}</p>
-          </button>
-        ))}
-      </div>
+      <StatPills
+        active={filter}
+        onChange={setFilter}
+        items={[
+          { id: 'all', label: 'All', count: tasks.length, colorClass: 'text-white' },
+          { id: 'pending', label: 'Pending', count: pendingCount, colorClass: 'text-zinc-300' },
+          { id: 'in_progress', label: 'In Progress', count: inProgressCount, colorClass: 'text-zinc-200' },
+          { id: 'completed', label: 'Done', count: completedCount, colorClass: 'text-white' },
+        ]}
+      />
 
       {/* Task grid */}
-      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
         {filteredTasks.map((task, i) => {
           const isOverdue = task.due_date && new Date(task.due_date) < new Date() && task.status !== 'completed';
           const pc = priorityConfig[task.priority];
@@ -280,18 +268,18 @@ export default function TasksView() {
                 toast.success('Order updated');
               }}
               style={{ animationDelay: `${i * 40}ms`, borderLeftColor: pc.bar }}
-              className={`glass-card border-white/[0.07] border-l-2 animate-slide-up transition-all duration-300 overflow-hidden group hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(0,0,0,0.35)] ${isOverdue ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.12)]' : ''}`}
+              className={`task-card-premium group border-l-[3px] animate-slide-up overflow-hidden ${isOverdue ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.12)]' : ''}`}
             >
               <div className="p-5">
-                <div className="flex items-start gap-3 mb-3 relative">
-                  <div title="Drag to reorder" className="absolute top-2 right-2 drag-handle text-gray-400 hover:text-gray-200">
-                    <GripVertical className="w-5 h-5" />
+                <div className="flex items-start gap-2 mb-3">
+                  <div title="Drag to reorder" className="drag-handle pt-0.5 shrink-0">
+                    <GripVertical className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className={`font-semibold text-sm leading-tight mb-2 transition-colors duration-200 ${task.status === 'completed' ? 'line-through text-gray-500' : 'text-white'}`}>
+                    <h3 className={`font-semibold text-sm leading-snug ${task.status === 'completed' ? 'line-through text-gray-500' : 'text-white'}`}>
                       {task.title}
                     </h3>
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap mt-2">
                       <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${pc.bg} ${pc.text}`}>
                         {pc.label.toUpperCase()}
                       </span>
@@ -301,7 +289,7 @@ export default function TasksView() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex gap-1 flex-shrink-0">
+                  <div className="flex gap-1 shrink-0 ml-1">
                     {isDeleting ? (
                       <div className="flex items-center gap-1 animate-scale-in">
                         <button onClick={() => confirmDelete(task.id)} className="px-2 py-1 rounded-lg bg-red-500/20 text-red-400 text-xs border border-red-500/30 hover:bg-red-500/30">Yes</button>
@@ -331,16 +319,25 @@ export default function TasksView() {
 
                 <div className="flex gap-2 pt-3 border-t border-white/[0.06]">
                   {task.status === 'pending' && (
-                    <button onClick={(e) => { e.stopPropagation(); updateTaskStatus(task.id, 'in_progress'); }} className="flex-1 px-2.5 py-1.5 rounded-lg bg-blue-500/10 text-blue-400 text-xs font-semibold hover:bg-blue-500/20 transition-all active:scale-95">
+                    <button
+                      onClick={(e) => { e.stopPropagation(); updateTaskStatus(task.id, 'in_progress'); }}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-zinc-200 text-xs font-semibold hover:bg-white/[0.10] transition-all active:scale-95 border border-white/[0.10]"
+                    >
                       Start
                     </button>
                   )}
                   {task.status !== 'completed' ? (
-                    <button onClick={(e) => { e.stopPropagation(); updateTaskStatus(task.id, 'completed'); }} className="flex-1 px-2.5 py-1.5 rounded-lg bg-green-500/10 text-green-400 text-xs font-semibold hover:bg-green-500/20 transition-all active:scale-95 flex items-center justify-center gap-1">
+                    <button
+                      onClick={(e) => { e.stopPropagation(); updateTaskStatus(task.id, 'completed'); }}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-semibold hover:bg-white/90 transition-all active:scale-95 flex items-center justify-center gap-1 border border-white/[0.15]"
+                    >
                       <CheckCircle className="w-3 h-3" /> Complete
                     </button>
                   ) : (
-                    <button onClick={(e) => { e.stopPropagation(); updateTaskStatus(task.id, 'pending'); }} className="flex-1 px-2.5 py-1.5 rounded-lg bg-gray-500/10 text-gray-400 text-xs font-semibold hover:bg-gray-500/20 transition-all active:scale-95">
+                    <button
+                      onClick={(e) => { e.stopPropagation(); updateTaskStatus(task.id, 'pending'); }}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white/[0.05] text-zinc-300 text-xs font-semibold hover:bg-white/[0.08] transition-all active:scale-95 border border-white/[0.10]"
+                    >
                       Reopen
                     </button>
                   )}
@@ -351,16 +348,16 @@ export default function TasksView() {
         })}
 
         {filteredTasks.length === 0 && (
-          <div className="col-span-full glass-card p-12 border-white/[0.06] text-center">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500/10 to-purple-500/10 border border-blue-500/10 flex items-center justify-center mx-auto mb-4">
-              <ListTodo className="w-8 h-8 text-gray-700" />
+          <div className="col-span-full premium-card p-12 border-white/[0.06] text-center">
+            <div className="w-16 h-16 rounded-2xl bg-white/[0.06] border border-white/[0.10] flex items-center justify-center mx-auto mb-4">
+              <ListTodo className="w-8 h-8 text-white/70" />
             </div>
             <h3 className="text-lg font-semibold text-white mb-1">No tasks found</h3>
             <p className="text-gray-600 text-sm mb-5">
               {filter === 'all' ? 'Create your first task and earn +15 XP each time you complete one!' : `No ${filter.replace('_', ' ')} tasks right now.`}
             </p>
             {filter === 'all' && (
-              <button onClick={() => openModal()} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-white text-sm font-semibold hover:from-cyan-500 hover:to-blue-600 transition-all duration-200 shadow-lg shadow-cyan-500/25">
+              <button onClick={() => openModal()} className="btn-primary gap-2 px-5 py-2.5 text-sm">
                 <Plus className="w-4 h-4" /> Create Your First Task
               </button>
             )}
@@ -370,8 +367,8 @@ export default function TasksView() {
 
       {/* Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fade-in" onClick={closeModal}>
-          <div className="glass-card border-white/[0.10] max-w-md w-full shadow-2xl shadow-black/60 animate-scale-in max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center z-[70] p-4 animate-fade-in" onClick={closeModal}>
+          <div className="premium-card border-white/[0.10] max-w-md w-full shadow-2xl shadow-black/60 animate-scale-in max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-white/[0.07] sticky top-0 bg-black/60 backdrop-blur-xl rounded-t-2xl">
               <h3 className="text-lg font-bold text-white">{editingTask ? 'Edit Task' : 'New Task'}</h3>
               <button onClick={closeModal} className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] text-gray-500 hover:text-white transition-colors border border-white/[0.07]">
@@ -411,7 +408,7 @@ export default function TasksView() {
               </div>
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={closeModal} className="flex-1 px-4 py-2.5 rounded-xl bg-white/[0.05] text-gray-300 text-sm font-semibold hover:bg-white/[0.10] transition-colors border border-white/[0.08]">Cancel</button>
-                <button type="submit" className="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-white text-sm font-semibold hover:from-cyan-500 hover:to-blue-600 transition-all duration-200 shadow-lg shadow-cyan-500/20">
+                <button type="submit" className="btn-primary flex-1 px-4 py-2.5 text-sm">
                   {editingTask ? 'Save Changes' : 'Create Task'}
                 </button>
               </div>
@@ -419,6 +416,6 @@ export default function TasksView() {
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

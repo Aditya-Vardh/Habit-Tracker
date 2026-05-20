@@ -41,11 +41,11 @@ export default function FloatingActionMenu({ options, className = '' }: Props) {
                     opt.onClick();
                     setOpen(false);
                   }}
-                  className="flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-full bg-zinc-900/95 border border-white/10 text-white shadow-xl shadow-black/40 hover:border-cyan-500/30 hover:bg-zinc-800/95 transition-colors group"
+                  className="flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-full bg-zinc-950/95 border border-white/12 text-white shadow-xl shadow-black/50 hover:border-white/25 hover:bg-zinc-900/95 transition-all duration-300 group"
                 >
-                  <span className="text-sm font-medium text-gray-200 group-hover:text-white">{opt.label}</span>
-                  <span className={`flex items-center justify-center w-9 h-9 rounded-full bg-white/10 ${opt.accent ?? ''}`}>
-                    <Icon className="w-4 h-4" />
+                  <span className="text-sm font-medium text-zinc-300 group-hover:text-white transition-colors">{opt.label}</span>
+                  <span className={`flex items-center justify-center w-9 h-9 rounded-full bg-white/10 group-hover:bg-white/15 transition-colors ${opt.accent ?? ''}`}>
+                    <Icon className="w-4 h-4 text-white" />
                   </span>
                 </motion.button>
               );
@@ -57,12 +57,13 @@ export default function FloatingActionMenu({ options, className = '' }: Props) {
       <motion.button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.92 }}
-        className="flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-lg shadow-cyan-500/35 border border-white/20"
+        className="flex items-center justify-center w-14 h-14 rounded-full bg-white text-zinc-950 shadow-lg shadow-black/50 border border-white/20"
         aria-label={open ? 'Close menu' : 'Quick actions'}
         aria-expanded={open}
       >
-        <motion.div animate={{ rotate: open ? 45 : 0 }} transition={{ duration: 0.2 }}>
+        <motion.div animate={{ rotate: open ? 45 : 0 }} transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}>
           {open ? <X className="w-6 h-6" /> : <Plus className="w-6 h-6" />}
         </motion.div>
       </motion.button>
