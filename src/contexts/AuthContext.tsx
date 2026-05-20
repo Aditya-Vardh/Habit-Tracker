@@ -128,12 +128,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
-    // Prefer explicit VITE_SITE_URL; otherwise return to the exact current page URL.
-    const redirectTo =
-      (import.meta.env.VITE_SITE_URL as string) ||
-      `${window.location.origin}${window.location.pathname}`;
+    // Always use configured public URL (do not fallback to localhost origin).
+    const redirectTo = (import.meta.env.VITE_SITE_URL as string);
     if (!redirectTo) {
-      throw new Error('Missing redirect target; set VITE_SITE_URL or run the app from a logical origin.');
+      throw new Error('Missing VITE_SITE_URL. Set it to your public app URL (e.g. https://your-app.vercel.app) so Google auth redirects there.');
     }
 
     const { data, error } = await supabase.auth.signInWithOAuth({

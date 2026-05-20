@@ -16,14 +16,14 @@ This file provides the exact steps required to enable Google sign-in for the app
 
 4) Configure Supabase authentication URLs
    - Supabase → Authentication → URL Configuration
-     - Site URL: http://localhost:5173
-     - Redirect URLs: http://localhost:5173/**
+     - Site URL: https://your-public-app-url
+     - Redirect URLs: https://your-public-app-url/**
 
 5) Local environment
    - Set the following in your local environment file (e.g., `.env`)
      - VITE_SUPABASE_URL
      - VITE_SUPABASE_ANON_KEY
-     - VITE_SITE_URL (optional) e.g. http://localhost:5173
+     - VITE_SITE_URL (required) e.g. https://your-public-app-url
 
 6) Frontend usage
    - Use Supabase's SDK call (do NOT call /auth/v1/authorize directly):
@@ -31,7 +31,7 @@ This file provides the exact steps required to enable Google sign-in for the app
 ```ts
 await supabase.auth.signInWithOAuth({
   provider: 'google',
-  options: { redirectTo: 'http://localhost:5173' }
+  options: { redirectTo: 'https://your-public-app-url' }
 });
 ```
 
